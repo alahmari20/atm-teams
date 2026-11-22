@@ -5087,8 +5087,13 @@ async function devImpApply(){var P=DEVIMP;if(!P||P.busy)return;
   var all=P.add.concat(P.upd).map(function(t){return {id:t.id,name:t.name||'',lat:t.lat,lng:t.lng,city:t.city,lock:t.lock||'',deleted:false};})
     .concat(P.del.map(function(d){return {id:d.id,name:d.n||'',lat:d.lat,lng:d.lng,city:d.c||'',lock:d.lock||'',deleted:true};}));
   if(!all.length){alert('النظام مطابق للملف — لا توجد تغييرات.');return;}
-  if(!confirm('اعتماد الملف كقائمة الأجهزة لكل المستخدمين؟\n\nتُضاف '+P.add.length+' · تُحدَّث '+P.upd.length+' · تُحذف '+P.del.length+' (قابل للاسترجاع)\nعدد الأجهزة بعد الاعتماد: '+P.total))return;
-  P.busy=true;var msg=document.getElementById('diMsg'),btn=document.getElementById('diApply');if(btn)btn.disabled=true;
+  var msg=document.getElementById('diMsg'),btn=document.getElementById('diApply');
+  /* تأكيد داخل النافذة (ضغطتان) بدل confirm() — المتصفح قد يحجب نوافذ التأكيد فلا يحدث شيء دون أي رسالة */
+  if(!P._armed){P._armed=true;
+    if(btn){btn.textContent='⚠️ اضغط مرة ثانية للتأكيد';btn.style.background='#f87171';btn.style.color='#1a0606';}
+    if(msg)msg.innerHTML='<b>تأكيد الاعتماد لكل المستخدمين:</b> تُضاف '+P.add.length+' · تُحدَّث '+P.upd.length+' · تُحذف '+P.del.length+' (قابل للاسترجاع) — عدد الأجهزة بعد الاعتماد <b>'+P.total+'</b>. اضغط الزر الأحمر مرة ثانية للتنفيذ.';
+    return;}
+  P.busy=true;if(btn){btn.disabled=true;btn.textContent='⏳ جارٍ الاعتماد…';}
   var okIds={},fail=0,lockOk=window.DEVLOCK_COL_OK!==false;
   if(cloudOn()){
     for(var i=0;i<all.length;i+=200){var chunk=all.slice(i,i+200);
