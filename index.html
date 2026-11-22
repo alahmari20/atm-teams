@@ -2152,7 +2152,7 @@ body.authed #loginOverlay{display:none}
           <button class="btn sec-btn" id="exportData">💾 حفظ القاعدة</button>
         </div>
         <input type="file" id="importFile" accept=".xlsx,.xls,.csv,.json" class="hidden">
-        <p class="note">📥 ملف الأجهزة (كل الفروع دفعة واحدة): أعمدة <b>رقم الجهاز</b> · <b>رقم القفل</b> · <b>الموقع</b> · <b>خط العرض</b> · <b>خط الطول</b> · <b>الفرع/المدينة</b>. يقرأ النظام كل جهاز ويُسنده لفرعه ويحفظ رقم قفله تلقائيًا (الإحداثيات مطلوبة).</p>
+        <p class="note">📥 ملف الأجهزة (كل الفروع دفعة واحدة): أعمدة <b>رقم الجهاز</b> · <b>رقم القفل</b> · <b>الموقع</b> · <b>خط العرض</b> · <b>خط الطول</b> · <b>الفرع/المدينة</b>. يقبل ملف APSG كما هو (الأرقام المختصرة مثل RAJ… تُطابَق بأرقام النظام)، ويعرض <b>معاينة</b> بالجديد ونقل الفروع والأقفال قبل الحفظ، ثم يحفظ في النظام المركزي لكل المستخدمين. الجهاز الجديد بلا إحداثيات يُضاف «بانتظار الإحداثيات».</p>
         <div class="btn-row">
           <button class="btn sec-btn" id="impEmpBtn">👥 استيراد بيانات الموظفين</button>
         </div>
@@ -4935,21 +4935,236 @@ async function itChangeOwnPassword(){
 
 /* ---- import / add / persist (admin only) ---- */
 document.getElementById('importBtn').onclick=()=>{if(!isAdmin)return;document.getElementById('importFile').click();};
-document.getElementById('importFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();
-  if(f.name.toLowerCase().endsWith('.json')){r.onload=ev=>{try{importRows(JSON.parse(ev.target.result),true);}catch(x){alert('JSON غير صالح');}};r.readAsText(f);}
-  else{r.onload=ev=>{const wb=XLSX.read(ev.target.result,{type:'array'});const ws=wb.Sheets[wb.SheetNames[0]];importRows(XLSX.utils.sheet_to_json(ws,{header:1,defval:''}),false);};r.readAsArrayBuffer(f);}};
-function importRows(rows,isJson){let added=0,bad=0;const seen=new Set(ATMS.map(a=>a.id));
-  if(isJson){rows.forEach(o=>{const id=o.id||o['رقم الجهاز'];const cc=cleanCoords(o.lat,o.lng);const city=o.c||o.city||o['المدينة']||'غير محدد';
-    if(id&&cc&&!seen.has(id)){ATMS.push({id:String(id),n:sanText(o.n||o.name||''),lat:cc[0],lng:cc[1],c:sanText(city),lock:String(o.lock||o['القفل']||o['رقم القفل']||'')});seen.add(id);added++;}else if(id&&!cc)bad++;});}
-  else{let data=rows.filter(r=>r&&r.length);if(!data.length){alert('فارغ');return;}
-    const head=data[0].map(x=>String(x).toLowerCase());
-    const hasH=head.some(h=>/lat|lng|lon|عرض|طول|city|مدين|رقم|id|موقع|name|فرع|branch|قفل|lock/.test(h));
-    let idx={id:1,name:3,lat:4,lng:5,city:6,lock:-1};
-    if(hasH){const f=(...k)=>head.findIndex(h=>k.some(x=>h.includes(x)));idx={id:f('id','رقم جهاز','رقم الجهاز'),name:f('موقع','name','اسم'),lat:f('lat','عرض'),lng:f('lng','lon','طول'),city:f('city','مدين','فرع','branch'),lock:f('قفل','lock')};if(idx.id<0)idx.id=f('رقم');data=data.slice(1);}
-    data.forEach(r=>{const id=r[idx.id]!=null?String(r[idx.id]).trim():'';if(!id||/مجموع|نقطة|عدد/.test(id)||/^\d+$/.test(id))return;
-      const cc=cleanCoords(r[idx.lat],r[idx.lng]);const city=idx.city>=0&&r[idx.city]?String(r[idx.city]).trim():'غير محدد';
-      if(cc&&!seen.has(id)){ATMS.push({id,n:sanText(String(r[idx.name]||'').trim()),lat:cc[0],lng:cc[1],c:sanText(city),lock:(idx.lock>=0&&r[idx.lock]!=null)?String(r[idx.lock]).trim():''});seen.add(id);added++;}else if(!cc)bad++;});}
-  persist();rebuildCitySelect();document.getElementById('dataNote').innerHTML=`✅ أُضيف ${added} جهاز.${bad?(' تعذّر '+bad+'.'):''}`;}
+/* ───── استيراد ملف الأجهزة — مزامنة بمعاينة (2026-11-22) ─────
+   الاستيراد القديم كان يضيف الأرقام غير الموجودة فقط ويتجاهل الموجود، ويشترط الإحداثيات، ويأخذ عمود «المدينه» الإنجليزي
+   بدل «الفرع» (فتختفي الأجهزة من قوائم الفروع)، ويرفض الملف بلا صف عناوين، ولا يكتب في النظام المركزي (متصفح المشرف فقط).
+   الآن: يقرأ ملف APSG أو أي ملف أعمدة (بعناوين أو بدونها)، يطابق الأرقام المختصرة (RAJ…↔RHJ…)، يعرض معاينة بالتغييرات
+   ثم يكتب في device_edits دفعات فتنعكس على كل المستخدمين بعد التحديث. */
+document.getElementById('importFile').onchange=e=>{const f=e.target.files[0];if(!f)return;e.target.value='';const r=new FileReader();
+  if(f.name.toLowerCase().endsWith('.json')){r.onload=ev=>{var j;try{j=JSON.parse(ev.target.result);}catch(x){alert('JSON غير صالح');return;}devImpStart(devImpJsonRows(j),f.name);};r.readAsText(f);}
+  else{r.onload=ev=>{var rows;try{const wb=XLSX.read(new Uint8Array(ev.target.result),{type:'array'});rows=devImpPickSheet(wb);}catch(x){console.warn(x);alert('⛔ تعذّرت قراءة الملف — تأكد أنه Excel أو CSV صالح.');return;}devImpStart(rows,f.name);};r.readAsArrayBuffer(f);}};
+var DEVIMP_BANKS=[['SIAB',['SAI','SIA']],['SIA',['SAI','SIA']],['RAJ',['RHJ','RJH','RAJ','REJ']],['RYD',['RYI','RIB','RYD']],['SAB',['SAB']],['SNB',['SNB']],['ANB',['ANB']],['BDB',['BDB']],['INM',['INM']]];
+var DEVIMP_PFX_RX=/^(RHJ|RJH|RAJ|REJ|RYI|RIB|RYD|SAI|SIA|SAB|SNB|ANB|BDB|INM|AMB|GRG|SAMA|CCC)/;
+/* قرار المالك (2026-11-12): أجهزة رفحاء والخفجي/النعيرية تبقى على فرع الدمام */
+var DEVIMP_BR_ALIAS={'الخفجي النعيرية':'الدمام','الخفجي':'الدمام','خفجي':'الدمام','النعيرية':'الدمام','رفحاء':'الدمام'};
+var DEVIMP=null;
+function devImpJsonRows(j){var a=Array.isArray(j)?j:(j&&Array.isArray(j.ATMS)?j.ATMS:(j&&Array.isArray(j.atms)?j.atms:[]));
+  if(a.length&&Array.isArray(a[0]))return a;
+  var out=[['رقم الجهاز','الفرع','الموقع','خط العرض','خط الطول','رقم القفل']];
+  a.forEach(function(o){if(!o||typeof o!=='object')return;out.push([o.id||o['رقم الجهاز']||'',o.c||o.city||o['الفرع']||o['المدينة']||'',o.n||o.name||o['الموقع']||'',o.lat!=null?o.lat:(o['خط العرض']||''),o.lng!=null?o.lng:(o['خط الطول']||''),o.lock||o['رقم القفل']||o['القفل']||'']);});
+  return out;}
+function devImpIdLike(v){var s=String(v==null?'':v).replace(/\s+/g,'').toUpperCase();if(!/^[A-Z0-9]{3,16}$/.test(s)||/^\d+$/.test(s))return false;return /\d/.test(s)||DEVIMP_PFX_RX.test(s);}
+/* الورقة الأكثر أرقام أجهزة (الملف قد يحوي ورقة ملخص قبل البيانات) */
+function devImpPickSheet(wb){var best=null,bs=-1;
+  wb.SheetNames.forEach(function(nm){var rows=XLSX.utils.sheet_to_json(wb.Sheets[nm],{header:1,defval:''});var sc=0,cols={};
+    rows.slice(0,600).forEach(function(r){(r||[]).forEach(function(v,j){if(devImpIdLike(v))cols[j]=(cols[j]||0)+1;});});
+    Object.keys(cols).forEach(function(j){if(cols[j]>sc)sc=cols[j];});if(sc>bs){bs=sc;best=rows;}});
+  return best||[];}
+function devImpBrKey(s){s=normBranch(String(s==null?'':s).trim().replace(/^فرع\s+/,''));
+  return s.replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ئ/g,'ي').replace(/[\s\-–_.ـ,،()]+/g,'');}
+function devImpBrIndex(){var cnt={};(ATMS||[]).concat(ATMS_NC||[]).forEach(function(a){if(!a||!branchOk(a.c))return;var k=devImpBrKey(a.c);cnt[k]=cnt[k]||{};cnt[k][a.c]=(cnt[k][a.c]||0)+1;});
+  var ix={};Object.keys(cnt).forEach(function(k){var b=null,n=-1;Object.keys(cnt[k]).forEach(function(c){if(cnt[k][c]>n){n=cnt[k][c];b=c;}});ix[k]=b;});return ix;}
+function devImpBr(raw,ix){raw=String(raw==null?'':raw).trim();if(!raw)return null;var k=devImpBrKey(raw);if(!k)return null;if(ix[k])return ix[k];
+  var al=null;Object.keys(DEVIMP_BR_ALIAS).some(function(a){if(devImpBrKey(a)===k){al=DEVIMP_BR_ALIAS[a];return true;}return false;});
+  if(al)return ix[devImpBrKey(al)]||al;
+  var keys=Object.keys(ix).filter(function(K){return K.length>=3&&k.indexOf(K)===0;}).sort(function(a,b){return b.length-a.length;});
+  return keys.length?ix[keys[0]]:null;}
+function devImpNum(v){var s=String(v==null?'':v).trim().replace(/,/g,'.');if(!s)return null;var n=+s;return isNaN(n)?null:n;}
+/* اكتشاف الأعمدة: بالعناوين أولًا، ثم بالمحتوى لما لم يُعرف (الملف بلا صف عناوين) */
+function devImpColumns(rows,ix){
+  var HID=/رقم\s*ال?جهاز|رقم\s*ال?صراف|atm\s*(id|no|number|#)|terminal\s*id|^id$|device\s*id/i;
+  var idx={id:-1,br:-1,city:-1,name:-1,lat:-1,lng:-1,lock:-1},hdr=-1,heads=[];
+  var HKW=/^(الفرع|فرع|المدينه|المدينة|الموقع|موقع الجهاز|خط العرض|خط لعرض|خط الطول|رقم القفل|القفل|branch|city|location|latitude|longitude|lat|lng|lon|lock)$/i;
+  for(var i=0;i<Math.min(rows.length,15);i++){var r=rows[i]||[];
+    if(r.some(function(c){return HID.test(String(c).trim());})||r.filter(function(c){return HKW.test(String(c).trim());}).length>=2){hdr=i;break;}}
+  var used={};
+  function take(role,rx,excl){if(idx[role]>=0)return;var j=heads.findIndex(function(h,jj){return !used[jj]&&rx.test(h)&&!(excl&&excl.test(h));});if(j>=0){idx[role]=j;used[j]=1;}}
+  if(hdr>=0){heads=(rows[hdr]||[]).map(function(c){return String(c).trim().toLowerCase();});
+    take('lock',/قفل|lock/);take('id',HID,/قفل|lock/);if(idx.id<0)take('id',/^(atm|terminal)/,/loc|name|موقع|قفل|lock/);
+    take('br',/الفرع|^فرع|branch/);take('city',/مدين|city/);take('lat',/عرض|lat/);take('lng',/طول|lng|lon/);take('name',/موقع|اسم|name|location|site|عنوان/,/رقم/);}
+  var body=rows.slice(hdr+1).filter(function(r){return r&&r.some(function(c){return String(c).trim()!=='';});});
+  var ncol=0;body.slice(0,500).forEach(function(r){if(r.length>ncol)ncol=r.length;});ncol=Math.min(ncol,40);
+  var sample=body.slice(0,500);
+  function score(j,fn){var n=0,t=0;sample.forEach(function(r){var v=r[j];if(v==null||String(v).trim()==='')return;t++;if(fn(v))n++;});return t?n/t:0;}
+  function pick(role,fn,min){if(idx[role]>=0)return;var b=-1,bs=min;for(var j=0;j<ncol;j++){if(used[j])continue;var s=score(j,fn);if(s>bs){bs=s;b=j;}}if(b>=0){idx[role]=b;used[b]=1;}}
+  /* عمود الرقم المعنون يجب أن يحوي أرقام أجهزة فعلًا */
+  if(idx.id>=0&&score(idx.id,devImpIdLike)<0.4){used[idx.id]=0;idx.id=-1;}
+  pick('id',devImpIdLike,0.4);
+  pick('lat',function(v){var n=devImpNum(v);return n!=null&&n>=16&&n<=33;},0.4);
+  pick('lng',function(v){var n=devImpNum(v);return n!=null&&n>=34&&n<=56;},0.4);
+  pick('lock',function(v){return /^\d{8,14}(\.0+)?$/.test(String(v).trim());},0.4);
+  if(idx.br<0)pick('br',function(v){return !!devImpBr(v,ix);},0.4);
+  if(idx.br<0&&idx.city>=0){idx.br=idx.city;}
+  pick('name',function(v){var s=String(v).trim();return /[؀-ۿA-Za-z]{2}/.test(s)&&!devImpIdLike(s)&&!devImpBr(s,ix);},0.3);
+  return {idx:idx,body:body,heads:heads,hdr:hdr};}
+function devImpParseRows(body,idx,ix){var out=[],dup=0,seen={},skip=0;
+  body.forEach(function(r){var id=String(r[idx.id]==null?'':r[idx.id]).replace(/\s+/g,'').trim();
+    if(!id||/مجموع|اجمالي|إجمالي|total|رقم/i.test(id)){if(id)skip++;return;}
+    var U=id.toUpperCase();if(seen[U]){dup++;return;}seen[U]=1;
+    var brRaw=idx.br>=0?String(r[idx.br]==null?'':r[idx.br]).trim():'';
+    var cc=(idx.lat>=0&&idx.lng>=0)?cleanCoords(r[idx.lat],r[idx.lng]):null;
+    var lk=idx.lock>=0?String(r[idx.lock]==null?'':r[idx.lock]).trim().replace(/\.0+$/,''):'';if(lk&&!/^[0-9A-Za-z\-]{3,20}$/.test(lk))lk='';
+    var nm=idx.name>=0?sanText(String(r[idx.name]==null?'':r[idx.name]).trim()):'';
+    out.push({id:sanText(id),U:U,brRaw:sanText(brRaw),br:devImpBr(brRaw,ix),cc:cc,lock:lk,n:nm});});
+  return {rows:out,dup:dup,skip:skip};}
+function devImpKm(a,b){try{return hav([a[0],a[1]],[b[0],b[1]]);}catch(e){return 0;}}
+/* المطابقة: الرقم الكامل أولًا، ثم المختصر (رمز البنك + نهاية الرقم) مع الترجيح بالفرع، ثم الأرقام القديمة بلا رمز بنك */
+function devImpMatch(rows){
+  var SYS=[];(ATMS||[]).forEach(function(a){SYS.push({id:a.id,U:String(a.id).trim().toUpperCase(),src:'a',ref:a,c:a.c});});
+  (ATMS_NC||[]).forEach(function(a){SYS.push({id:a.id,U:String(a.id).trim().toUpperCase(),src:'nc',ref:a,c:a.c});});
+  var liveU={};SYS.forEach(function(s){liveU[s.U]=1;});
+  (window._devDelRows||[]).forEach(function(d){var U=String(d.id).trim().toUpperCase();if(liveU[U])return;liveU[U]=1;
+    SYS.push({id:d.id,U:U,src:'del',ref:{id:d.id,n:d.name||'',lat:d.lat,lng:d.lng,c:d.city||'',lock:d.lock||''},c:d.city||''});});
+  var byU={};SYS.forEach(function(s){if(!byU[s.U])byU[s.U]=s;});
+  var claimed={},res={m:[],neu:[],amb:[]},pend=[];
+  rows.forEach(function(r){var s=byU[r.U];if(s&&!claimed[s.U]){claimed[s.U]=1;res.m.push({r:r,s:s,how:'exact'});}else pend.push(r);});
+  /* الأطول نهايةً أولًا (أدق): SNB5548 يأخذ SNB2005548 قبل أن يُنظر في SNB548 */
+  var bankOf=function(U){return DEVIMP_BANKS.find(function(b){return U.indexOf(b[0])===0;});};
+  pend.sort(function(a,b){var ba=bankOf(a.U),bb=bankOf(b.U);return (bb?b.U.length-bb[0].length:0)-(ba?a.U.length-ba[0].length:0);});
+  pend.forEach(function(r){var bank=bankOf(r.U),c=[],all=[];
+    var bk=r.br?devImpBrKey(r.br):'';
+    function narrow(l){if(l.length>1&&bk){var f=l.filter(function(s){return devImpBrKey(s.c)===bk;});if(f.length)return f;}return l;}
+    if(bank){var T=r.U.slice(bank[0].length);
+      if(T.length>=2){all=SYS.filter(function(s){return s.U!==r.U&&s.U.length>T.length&&bank[1].some(function(p){return s.U.indexOf(p)===0;})&&s.U.slice(-T.length)===T;});
+        /* أرقام قديمة بلا رمز بنك: «Aw67» و«5038» (مطابقة تامة) ثم «4L07800755» (تنتهي بنهاية رقم الملف) */
+        if(!all.length)all=SYS.filter(function(s){return !DEVIMP_PFX_RX.test(s.U)&&s.U===T;});
+        if(!all.length&&T.length>=3)all=SYS.filter(function(s){return !DEVIMP_PFX_RX.test(s.U)&&!/^\d+$/.test(s.U)&&s.U.length>T.length&&s.U.slice(-T.length)===T;});}}
+    /* الأجهزة الحالية أولى من المحذوفة سابقًا */
+    var free=all.filter(function(s){return !claimed[s.U];}),liv=free.filter(function(s){return s.src!=='del';});
+    c=narrow(liv.length?liv:free);
+    if(c.length===1){claimed[c[0].U]=1;res.m.push({r:r,s:c[0],how:'short'});}
+    else if(c.length>1)res.amb.push({r:r,cands:c.map(function(s){return s.id;}),why:'رقم مختصر يطابق أكثر من جهاز'});
+    else if(all.length)res.amb.push({r:r,cands:all.map(function(s){return s.id;}),why:'الجهاز المطابق مُسنَد لرقم آخر في الملف'});
+    else res.neu.push(r);});
+  res.SYS=SYS;res.claimed=claimed;return res;}
+async function devImpStart(rows,fname){
+  if(!isAdmin){alert('الاستيراد للمشرف العام فقط.');return;}
+  var note=document.getElementById('dataNote');
+  if(!rows||!rows.length){alert('⛔ الملف فارغ.');return;}
+  var ix=devImpBrIndex(),col=devImpColumns(rows,ix),idx=col.idx;
+  if(idx.id<0){alert('⛔ لم أجد عمود «رقم الجهاز» في الملف.\nتأكد أن الملف يحوي أرقام الأجهزة (مثل RHJ… أو SNB…).');return;}
+  var pr=devImpParseRows(col.body,idx,ix);
+  if(!pr.rows.length){alert('⛔ لم أجد أرقام أجهزة صالحة في الملف.');return;}
+  if(note)note.textContent='⏳ جارٍ مطابقة الملف مع أجهزة النظام…';
+  /* الأعطال المفتوحة تحمي أجهزتها من الحذف */
+  var act={};try{if(typeof mfSync==='function')await Promise.race([mfSync(),new Promise(function(r){setTimeout(r,6000);})]);
+    (typeof mfAll==='function'?mfAll():[]).forEach(function(f){if(f&&f.atm&&(f.st==='open'||f.st==='assigned'||f.st==='vendor'))act[String(f.atm).trim().toUpperCase()]=1;});}catch(e){}
+  var M=devImpMatch(pr.rows);
+  var P={file:fname,idx:idx,heads:col.heads,hdr:col.hdr,total:pr.rows.length,dup:pr.dup,skip:pr.skip,M:M,moves:[],locks:[],fill:[],names:[],acts:[],coords:[],far:0,neuK:[],neuU:[],miss:[],rest:[],unk:{},act:act};
+  M.m.forEach(function(x){var r=x.r,s=x.s,a=s.ref;
+    if(!r.br&&r.brRaw)P.unk[r.brRaw]=(P.unk[r.brRaw]||0)+1;
+    if(s.src==='del'){P.rest.push(x);return;}
+    if(r.br&&devImpBrKey(r.br)!==devImpBrKey(s.c))P.moves.push({x:x,from:s.c,to:r.br});
+    if(r.lock&&r.lock!==String(a.lock||''))P.locks.push({x:x,from:String(a.lock||''),to:r.lock});
+    if(r.n&&!a.n)P.fill.push({x:x,to:r.n});else if(r.n&&a.n&&r.n!==a.n)P.names.push({x:x,from:a.n,to:r.n});
+    if(r.cc&&s.src==='nc')P.acts.push({x:x});
+    else if(r.cc&&s.src==='a'){var km=devImpKm([a.lat,a.lng],r.cc);if(km>0.05){P.coords.push({x:x,km:km});if(km>=5)P.far++;}}});
+  M.neu.forEach(function(r){if(r.br)P.neuK.push(r);else{P.neuU.push(r);if(r.brRaw)P.unk[r.brRaw]=(P.unk[r.brRaw]||0)+1;}});
+  var fb={};pr.rows.forEach(function(r){if(r.br)fb[devImpBrKey(r.br)]=1;});
+  var prot={};M.amb.forEach(function(a){a.cands.forEach(function(id){prot[String(id).toUpperCase()]=1;});});
+  P.protFault=0;
+  M.SYS.forEach(function(s){if(s.src==='del'||M.claimed[s.U]||prot[s.U])return;if(!fb[devImpBrKey(s.c)])return;if(act[s.U]){P.protFault++;return;}P.miss.push(s);});
+  P.fileBranches=Object.keys(fb).length;
+  DEVIMP=P;if(note)note.textContent='';devImpShow();}
+function devImpShow(){var P=DEVIMP;if(!P)return;var M=P.M,E=itEsc;
+  var m=document.getElementById('devImpModal');
+  if(!m){m=document.createElement('div');m.id='devImpModal';m.style.cssText='display:none;position:fixed;inset:0;z-index:4300;background:rgba(5,8,12,.8);backdrop-filter:blur(3px);overflow:auto;padding:24px 12px';document.body.appendChild(m);
+    m.addEventListener('click',function(ev){if(ev.target===m&&!P.busy)devImpClose();});}
+  var colName=function(j){return j<0?'—':(P.heads[j]?('«'+E(P.heads[j])+'»'):('العمود '+(j+1)));};
+  var nNC=P.neuK.filter(function(r){return !r.cc;}).length;
+  var tile=function(v,l,c){return '<div style="flex:1 1 120px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px"><div style="font-size:22px;font-weight:800;color:'+(c||'var(--ink)')+'">'+v+'</div><div style="font-size:12px;color:var(--muted)">'+l+'</div></div>';};
+  var chk=function(id,on,lbl,n,warn){return '<label style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;font-size:13px;'+(n?'':'opacity:.45')+'"><input type="checkbox" id="'+id+'" '+(on&&n?'checked':'')+(n?'':' disabled')+' style="margin-top:3px"><span>'+lbl+' <b>('+n+')</b>'+(warn?'<br><span style="color:var(--muted);font-size:11.5px">'+warn+'</span>':'')+'</span></label>';};
+  var list=function(title,arr,fn,max){if(!arr.length)return '';max=max||300;return '<details style="margin-top:6px"><summary style="cursor:pointer;font-size:13px">'+title+' ('+arr.length+')</summary><div style="max-height:220px;overflow:auto;font-size:12px;margin-top:4px">'+arr.slice(0,max).map(function(x){return '<div style="border-bottom:1px solid var(--line);padding:3px 0">'+fn(x)+'</div>';}).join('')+(arr.length>max?'<div class="note">… و'+(arr.length-max)+' أخرى (كلها في تقرير Excel)</div>':'')+'</div></details>';};
+  var unkL=Object.keys(P.unk);
+  var h='<div class="vm-card" style="max-width:820px"><div class="vm-head"><div><div class="vm-side" style="font-size:19px">📥 معاينة استيراد ملف الأجهزة</div><div style="font-size:12px;color:var(--muted);margin-top:4px">'+E(P.file)+'</div></div><button class="vm-x" id="diX">✕</button></div><div class="vm-body">';
+  h+='<p class="note" style="margin-top:0">قُرئ <b>'+P.total+'</b> جهاز من الملف'+(P.dup?(' (تُجوهل '+P.dup+' رقم مكرر)'):'')+' · الأعمدة: رقم الجهاز '+colName(P.idx.id)+' · الفرع '+colName(P.idx.br)+' · الموقع '+colName(P.idx.name)+' · خط العرض '+colName(P.idx.lat)+' · خط الطول '+colName(P.idx.lng)+' · القفل '+colName(P.idx.lock)+'. لم يُحفظ شيء بعد.</p>';
+  var nLive=M.m.length-P.rest.length,nShort=M.m.filter(function(x){return x.how==='short'&&x.s.src!=='del';}).length;
+  h+='<div style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0">'+tile(nLive,'طابقت أجهزة النظام'+(nShort?(' (منها '+nShort+' برقم مختصر)'):''),'var(--accent)')+tile(P.neuK.length,'جديدة'+(nNC?(' (منها '+nNC+' بلا إحداثيات)'):''),'#4ade80')+(P.rest.length?tile(P.rest.length,'محذوفة سابقًا من النظام','#c084fc'):'')+tile(P.moves.length,'نقل فرع','#f5a524')+tile(P.locks.length,'رقم قفل جديد/مختلف','#60a5fa')+tile(P.miss.length,'في النظام وليست في الملف','#f87171')+tile(M.amb.length,'للمراجعة (لن تتغير)','var(--muted)')+'</div>';
+  h+='<div class="vm-sec"><h3>ما الذي سيُطبَّق؟</h3>';
+  h+=chk('diNew',true,'إضافة الأجهزة الجديدة'+(nNC?' — ما ليس له إحداثيات يُضاف «بانتظار الإحداثيات»':''),P.neuK.length);
+  if(P.rest.length)h+=chk('diRest',false,'إعادة أجهزة محذوفة سابقًا وموجودة في الملف',P.rest.length,'حُذفت في تحديث سابق (مثل تحديث 2026-11-12) — إن كان ملفك أقدم فاتركه مطفأً.');
+  h+=chk('diMove',true,'نقل الأجهزة لفرعها حسب الملف',P.moves.length,'رفحاء والخفجي/النعيرية تبقى على فرع الدمام (قرار 2026-11-12).');
+  h+=chk('diLock',true,'تحديث أرقام الأقفال من الملف',P.locks.length);
+  h+=chk('diAct',true,'تفعيل الأجهزة «بانتظار الإحداثيات» بإحداثيات الملف',P.acts.length);
+  h+=chk('diFill',true,'إكمال أسماء المواقع الفارغة',P.fill.length);
+  h+=chk('diName',false,'استبدال أسماء المواقع الحالية بأسماء الملف',P.names.length,'غالبًا أسماء الملف بالإنجليزية — اتركه مطفأً إلا إن أردت ذلك.');
+  h+=chk('diCoord',false,'استبدال إحداثيات النظام بإحداثيات الملف',P.coords.length,P.far?('منها '+P.far+' تختلف 5 كم أو أكثر — إحداثيات النظام مُراجَعة سابقًا، فالأفضل إبقاؤها.'):'');
+  h+=chk('diDel',false,'حذف الأجهزة غير الموجودة في الملف (قابل للاسترجاع)',P.miss.length,'ضمن فروع الملف فقط ('+P.fileBranches+' فرع)'+(P.protFault?(' · استُثني '+P.protFault+' جهاز عليه عطل مفتوح'):'')+' · فعّله فقط إن كان الملف هو القائمة الكاملة المحدّثة.');
+  if(P.neuU.length)h+='<p class="note" style="color:#f5a524">⚠️ '+P.neuU.length+' جهاز جديد فرعه غير معروف في النظام فلن يُضاف: '+unkL.slice(0,12).map(function(k){return E(k)+' ('+P.unk[k]+')';}).join(' · ')+(unkL.length>12?' …':'')+'</p>';
+  h+='</div><div class="vm-sec"><h3>التفاصيل</h3>';
+  var sid=function(x){return '<b class="mono">'+E(x.r.id)+'</b>'+(x.r.id!==x.s.id?(' → <span class="mono">'+E(x.s.id)+'</span>'):'');};
+  h+=list('🆕 جديدة',P.neuK,function(r){return '<b class="mono">'+E(r.id)+'</b> · '+E(dashBranchLabel(normBranch(r.br)))+(r.n?(' · '+E(r.n)):'')+(r.cc?'':' · <span style="color:#f5a524">بلا إحداثيات</span>');});
+  h+=list('♻️ محذوفة سابقًا',P.rest,function(x){return sid(x)+' · '+E(dashBranchLabel(normBranch(x.r.br||x.s.c)))+(x.s.ref.n?(' · '+E(x.s.ref.n)):'');});
+  h+=list('🔀 نقل فرع',P.moves,function(o){return sid(o.x)+' · '+E(dashBranchLabel(normBranch(o.from)))+' ← '+E(dashBranchLabel(normBranch(o.to)));});
+  h+=list('🔑 أقفال',P.locks,function(o){return sid(o.x)+' · <span class="mono">'+E(o.from||'(لا يوجد)')+'</span> ← <span class="mono">'+E(o.to)+'</span>';});
+  h+=list('📍 تفعيل بالإحداثيات',P.acts,function(o){return sid(o.x)+' · <span class="mono">'+o.x.r.cc[0].toFixed(5)+', '+o.x.r.cc[1].toFixed(5)+'</span>';});
+  h+=list('🗺️ إحداثيات مختلفة',P.coords.slice().sort(function(a,b){return b.km-a.km;}),function(o){return sid(o.x)+' · فرق '+o.km.toFixed(1)+' كم';});
+  h+=list('❔ في النظام وليست في الملف',P.miss,function(s){return '<b class="mono">'+E(s.id)+'</b> · '+E(dashBranchLabel(normBranch(s.c)))+(s.ref.n?(' · '+E(s.ref.n)):'')+(s.src==='nc'?' · بانتظار الإحداثيات':'');});
+  h+=list('⚠️ للمراجعة',M.amb,function(a){return '<b class="mono">'+E(a.r.id)+'</b> · '+E(a.why)+': <span class="mono">'+a.cands.map(E).join(' ، ')+'</span>';});
+  h+='</div><p class="note" id="diMsg"></p><div class="btn-row" style="gap:8px;flex-wrap:wrap"><button class="btn" id="diApply" style="width:auto;padding:9px 18px">✅ تطبيق على النظام</button><button class="btn sec-btn" id="diXls" style="width:auto;padding:9px 14px">⬇️ تقرير Excel</button><button class="btn sec-btn" id="diCancel" style="width:auto;padding:9px 14px">إلغاء</button></div></div></div>';
+  m.innerHTML=h;m.style.display='block';
+  document.getElementById('diX').onclick=devImpClose;document.getElementById('diCancel').onclick=devImpClose;
+  document.getElementById('diXls').onclick=devImpReport;document.getElementById('diApply').onclick=devImpApply;}
+function devImpClose(){if(DEVIMP&&DEVIMP.busy)return;var m=document.getElementById('devImpModal');if(m){m.style.display='none';m.innerHTML='';}}
+function devImpReport(){var P=DEVIMP;if(!P)return;try{var wb=XLSX.utils.book_new();var lb=function(c){return dashBranchLabel(normBranch(c));};
+  var add=function(nm,head,rows){var ws=XLSX.utils.aoa_to_sheet([head].concat(rows));ws['!cols']=head.map(function(){return {wch:22};});XLSX.utils.book_append_sheet(wb,ws,nm);};
+  add('الملخص',['البند','العدد'],[['أجهزة الملف',P.total],['طابقت أجهزة النظام',P.M.m.length-P.rest.length],['محذوفة سابقًا من النظام',P.rest.length],['جديدة',P.neuK.length],['جديدة بفرع غير معروف (لن تُضاف)',P.neuU.length],['نقل فرع',P.moves.length],['أقفال',P.locks.length],['تفعيل بالإحداثيات',P.acts.length],['إكمال أسماء',P.fill.length],['أسماء مختلفة',P.names.length],['إحداثيات مختلفة',P.coords.length],['في النظام وليست في الملف',P.miss.length],['للمراجعة',P.M.amb.length]]);
+  add('المطابقة',['رقم الملف','رقم الجهاز في مسار','الطريقة','الفرع في الملف','الفرع في النظام'],P.M.m.map(function(x){return [x.r.id,x.s.id,x.how==='exact'?'مطابق':'رقم مختصر',x.r.brRaw,lb(x.s.c)];}));
+  add('جديدة',['رقم الجهاز','الفرع','الموقع','خط العرض','خط الطول','رقم القفل'],P.neuK.concat(P.neuU).map(function(r){return [r.id,r.br?lb(r.br):('غير معروف: '+r.brRaw),r.n,r.cc?r.cc[0]:'',r.cc?r.cc[1]:'',r.lock];}));
+  add('محذوفة سابقًا',['رقم الملف','رقم الجهاز في مسار','الفرع','الموقع'],P.rest.map(function(x){return [x.r.id,x.s.id,lb(x.r.br||x.s.c),x.s.ref.n||x.r.n];}));
+  add('نقل فرع',['رقم الجهاز','من فرع','إلى فرع','الموقع'],P.moves.map(function(o){return [o.x.s.id,lb(o.from),lb(o.to),o.x.s.ref.n||''];}));
+  add('الأقفال',['رقم الجهاز','رقم الملف','قفل النظام','قفل الملف'],P.locks.map(function(o){return [o.x.s.id,o.x.r.id,o.from||'(لا يوجد)',o.to];}));
+  add('إحداثيات مختلفة',['رقم الجهاز','الفرع','إحداثيات النظام','إحداثيات الملف','الفرق كم'],P.coords.map(function(o){var a=o.x.s.ref;return [o.x.s.id,lb(a.c),a.lat+', '+a.lng,o.x.r.cc[0]+', '+o.x.r.cc[1],Math.round(o.km*10)/10];}));
+  add('ليست في الملف',['رقم الجهاز','الفرع','الموقع','الحالة'],P.miss.map(function(s){return [s.id,lb(s.c),s.ref.n||'',s.src==='nc'?'بانتظار الإحداثيات':'مفعّل'];}));
+  add('للمراجعة',['رقم الملف','السبب','أجهزة النظام المحتملة'],P.M.amb.map(function(a){return [a.r.id,a.why,a.cands.join(' ، ')];}));
+  XLSX.writeFile(wb,'مسار360_معاينة_استيراد_الأجهزة_'+localTodayISO()+'.xlsx');}catch(e){console.warn(e);alert('تعذّر إنشاء التقرير');}}
+async function devImpApply(){var P=DEVIMP;if(!P||P.busy)return;var M=P.M;
+  var on=function(id){var el=document.getElementById(id);return !!(el&&el.checked&&!el.disabled);};
+  var o={rest:on('diRest'),neu:on('diNew'),move:on('diMove'),lock:on('diLock'),act:on('diAct'),fill:on('diFill'),name:on('diName'),coord:on('diCoord'),del:on('diDel')};
+  var st={};/* الحالة الجديدة لكل جهاز يتغيّر (صف واحد لكل جهاز في device_edits) */
+  var base=function(s){if(st[s.U])return st[s.U];var a=s.ref;st[s.U]={id:s.id,name:a.n||'',lat:s.src==='a'?a.lat:null,lng:s.src==='a'?a.lng:null,city:a.c||'',lock:String(a.lock||''),deleted:false,_s:s,_why:[]};return st[s.U];};
+  if(o.move)P.moves.forEach(function(x){var t=base(x.x.s);t.city=x.to;t._why.push('نقل');});
+  if(o.lock)P.locks.forEach(function(x){var t=base(x.x.s);t.lock=x.to;t._why.push('قفل');});
+  if(o.fill)P.fill.forEach(function(x){var t=base(x.x.s);t.name=x.to;t._why.push('اسم');});
+  if(o.name)P.names.forEach(function(x){var t=base(x.x.s);t.name=x.to;t._why.push('اسم');});
+  if(o.act)P.acts.forEach(function(x){var t=base(x.x.s);t.lat=x.x.r.cc[0];t.lng=x.x.r.cc[1];t._why.push('تفعيل');});
+  if(o.coord)P.coords.forEach(function(x){var t=base(x.x.s);t.lat=x.x.r.cc[0];t.lng=x.x.r.cc[1];t._why.push('إحداثيات');});
+  if(o.del)P.miss.forEach(function(s){var t=base(s);t.deleted=true;t._why.push('حذف');});
+  var neu=o.neu?P.neuK.map(function(r){return {id:r.id,name:r.n||'',lat:r.cc?r.cc[0]:null,lng:r.cc?r.cc[1]:null,city:r.br,lock:r.lock||'',deleted:false,_new:true};}):[];
+  /* الإعادة: برقمه الأصلي في النظام، وإحداثياته السابقة إن وُجدت، وفرع/قفل الملف إن وُجدا */
+  if(o.rest)P.rest.forEach(function(x){var a=x.s.ref,r=x.r,hasC=a.lat!=null&&a.lng!=null;
+    neu.push({id:x.s.id,name:a.n||r.n||'',lat:hasC?a.lat:(r.cc?r.cc[0]:null),lng:hasC?a.lng:(r.cc?r.cc[1]:null),city:r.br||a.c,lock:r.lock||String(a.lock||''),deleted:false,_new:true,_rest:true});});
+  var all=Object.keys(st).map(function(k){return st[k];}).concat(neu);
+  if(!all.length){alert('لا توجد تغييرات مختارة للتطبيق.');return;}
+  var nDel=all.filter(function(t){return t.deleted;}).length;
+  if(!confirm('تطبيق '+all.length+' تغيير على أجهزة النظام لكل المستخدمين؟'+(nDel?('\n(منها حذف '+nDel+' جهاز — قابل للاسترجاع)'):'')))return;
+  P.busy=true;var msg=document.getElementById('diMsg'),btn=document.getElementById('diApply');if(btn)btn.disabled=true;
+  var okIds={},fail=0,lockOk=window.DEVLOCK_COL_OK!==false;
+  if(cloudOn()){
+    for(var i=0;i<all.length;i+=200){var chunk=all.slice(i,i+200);
+      var body=chunk.map(function(t){var r={id:t.id,name:t.name||'',lat:t.lat==null?null:t.lat,lng:t.lng==null?null:t.lng,city:t.city||'',deleted:!!t.deleted};if(lockOk)r.lock=String(t.lock||'');return r;});
+      if(msg)msg.textContent='⏳ جارٍ الحفظ في النظام المركزي… '+Math.min(i+chunk.length,all.length)+' / '+all.length;
+      try{await cloudUpsert('device_edits',body,'id');chunk.forEach(function(t){okIds[t.id]=1;});}
+      catch(e){console.warn('device_edits batch',e);
+        if(lockOk&&/lock/i.test(String(e&&e.message))){lockOk=false;window.DEVLOCK_COL_OK=false;i-=200;continue;}
+        fail+=chunk.length;}}
+  }else all.forEach(function(t){okIds[t.id]=1;});
+  /* تطبيق محلي لما حُفظ مركزيًا فقط */
+  var c={neu:0,rest:0,move:0,lock:0,name:0,act:0,coord:0,del:0};
+  all.forEach(function(t){if(!okIds[t.id])return;
+    if(t._new){var d={id:t.id,n:t.name,lat:t.lat,lng:t.lng,c:t.city,lock:t.lock};if(t.lat!=null)ATMS.push(d);else ATMS_NC.push({id:t.id,n:t.name,c:t.city,lock:t.lock});if(t._rest){c.rest++;var U=String(t.id).toUpperCase();window._devDelRows=(window._devDelRows||[]).filter(function(z){return String(z.id).trim().toUpperCase()!==U;});}else c.neu++;return;}
+    var s=t._s;t._why.forEach(function(w){if(w==='نقل')c.move++;else if(w==='قفل')c.lock++;else if(w==='اسم')c.name++;else if(w==='تفعيل')c.act++;else if(w==='إحداثيات')c.coord++;else if(w==='حذف')c.del++;});
+    if(t.deleted){if(s.src==='a'){var k=ATMS.indexOf(s.ref);if(k>=0)ATMS.splice(k,1);try{selected.delete(s.id);}catch(e){}}else ncRemove(s.id);return;}
+    if(s.src==='a'){var a=s.ref;a.n=t.name;a.c=t.city;a.lock=t.lock;if(t.lat!=null){a.lat=t.lat;a.lng=t.lng;}}
+    else if(t.lat!=null){ATMS.push({id:s.id,n:t.name,lat:t.lat,lng:t.lng,c:t.city,lock:t.lock});ncRemove(s.id);}
+    else{var nc=s.ref;nc.n=t.name;nc.c=t.city;nc.lock=t.lock;}});
+  persist();ncPersist();try{fillCityOptions();rebuildCitySelect();loadCity();ncRender();}catch(e){console.warn(e);}
+  var sum='جديدة '+c.neu+(c.rest?(' · أُعيدت '+c.rest):'')+' · نقل فرع '+c.move+' · أقفال '+c.lock+' · تفعيل '+c.act+' · أسماء '+c.name+' · إحداثيات '+c.coord+' · حذف '+c.del+(fail?(' · تعذّر '+fail):'');
+  try{audit('استيراد ملف أجهزة',P.file+' — '+sum);}catch(e){}
+  P.busy=false;
+  var txt=(fail?'⚠️ طُبّق جزئيًا — ':'✅ تم التطبيق — ')+sum+(cloudOn()?(fail?' · أعد الاستيراد لإكمال ما تعذّر.':' · مُزامَن لكل المستخدمين (يظهر لهم بعد تحديث الصفحة).'):' · وضع محلي فقط.')+devLockSyncNote();
+  if(msg)msg.innerHTML=txt;var dn=document.getElementById('dataNote');if(dn)dn.innerHTML=txt;
+  if(btn){btn.textContent='إغلاق';btn.disabled=false;btn.onclick=devImpClose;}}
 function fillCityOptions(){const cities=[...new Set(ATMS.map(a=>a.c).concat((typeof ATMS_NC!=='undefined'&&ATMS_NC||[]).map(a=>a.c)))].filter(branchOk).sort();
   /* الافتراضي = فرع المستخدم (أو المدينة المعروضة) بدل أول خيار أبجديًا */
   const def=(SESSION&&SESSION.role==='branch'&&SESSION.city)?SESSION.city:(typeof currentCity!=='undefined'?currentCity:'');
@@ -11429,12 +11644,19 @@ setCloudStatus(cloudOn()?'☁ يتحقق من الاتصال…':'وضع محل�
     /* عمود lock (رقم القفل) اختياري — يعمل التحميل بوجوده وبدونه (فولباك تلقائي) */
     try{rows=await cloudSelectAll('device_edits','select=id,name,lat,lng,city,lock,deleted');window.DEVLOCK_COL_OK=true;}
     catch(_x){rows=await cloudSelectAll('device_edits','select=id,name,lat,lng,city,deleted');window.DEVLOCK_COL_OK=false;}
+    /* (2026-11-22) المحذوفة سابقًا — يتعرّف عليها استيراد ملف الأجهزة فلا يعيدها كأجهزة «جديدة» دون علم المشرف */
+    if(Array.isArray(rows))window._devDelRows=rows.filter(r=>r&&r.deleted);
     if(Array.isArray(rows)){rows.forEach(r=>{const i=ATMS.findIndex(x=>x.id===r.id);
       if(r.deleted){if(i>=0)ATMS.splice(i,1);ncRemove(r.id);return;}
       if(i>=0){const a=ATMS[i];if(r.name)a.n=r.name;if(r.lat!=null)a.lat=r.lat;if(r.lng!=null)a.lng=r.lng;if(r.city)a.c=r.city;if(r.lock)a.lock=r.lock;ncRemove(r.id);}
       else if(r.lat!=null&&r.lng!=null){ATMS.push({id:r.id,n:r.name||'',lat:r.lat,lng:r.lng,c:r.city||'غير محدد',lock:r.lock||''});ncRemove(r.id);}
       /* (2026-11-12) جهاز بلا إحداثيات = بانتظار الإحداثيات (خارج الخرائط والخطط) */
       else{const nc=ncFind(r.id),o={id:r.id,n:r.name||'',c:r.city||'غير محدد',lock:r.lock||''};if(nc)Object.assign(nc,o);else ATMS_NC.push(o);}});
+      /* (2026-11-22) تنظيف بقايا الاستيراد القديم: أجهزة محلية فقط بفرع غير عربي (مثل «SG1 Bisha») —
+         أضافها الزر القديم لمتصفح المشرف وحده بأرقام مختصرة مكررة، ولم تصل النظام المركزي أصلًا */
+      try{const _cid={};rows.forEach(r=>{_cid[String(r.id).trim().toUpperCase()]=1;});let _rm=0;
+        for(let i=ATMS.length-1;i>=0;i--){const a=ATMS[i];if(a&&!branchOk(a.c)&&!_cid[String(a.id).trim().toUpperCase()]){ATMS.splice(i,1);_rm++;}}
+        if(_rm)console.info('[devices] removed '+_rm+' local-only leftovers of the old import');}catch(e){}
       persist();ncPersist();rebuildCitySelect();fillCityOptions();loadCity();try{ncRender();}catch(e){}}
     try{let ar=null;
       try{ar=await cloudSelect('accounts','select=u,h,c,r,deleted,active,perms');window.PERMS_COLUMN_OK=true;}
