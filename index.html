@@ -2765,6 +2765,23 @@ async function m360AuthUMStatus(){
     [].forEach.call(sel.options,function(o){if(!o.value)return;var on1=!!m360AuthUsersCache[m360Slug(o.value)];o.textContent=o.textContent.replace(/ 🔐$/,'')+(on1?' 🔐':'');});
   }catch(e){host.innerHTML='🔐 <b>المصادقة المركزية</b>: ⚠️ تعذّر قراءة الحالة — هل شُغّل ملف <code>Masar360_Auth_Setup.sql</code>؟ <span style="color:var(--muted)">('+itEsc(String((e&&e.message)||e).slice(0,80))+')</span>';}
 }
+/* (2026-12-03) خفض استهلاك Supabase (egress): التبويب المخفي/المصغّر لا يستعلم كل 10–15 ث،
+   بل مرة كل ms (افتراضيًا دقيقتان) حتى لا تضيع التنبيهات — ويعود للإيقاع العادي فور ظهوره.
+   يُرجع true إذا سُمح بالاستعلام الآن. */
+function m360BgTick(key,ms){
+  if(document.visibilityState!=='hidden')return true;
+  var T=window.__m360Bg=window.__m360Bg||{};var t=T[key]||0;
+  if(Date.now()-t<(ms||120000))return false;T[key]=Date.now();return true;}
+/* مؤشر تزايدي لجداول المزامنة (أكبر updated_at مقروء) — لا يتجاوز ساعة الخادم + دقيقتين (ساعة جهاز خاطئة لا تُوقف التحديثات) */
+function m360CurNext(cur,rows){
+  var now=(typeof mfNow==='function')?mfNow():Date.now(),lim=new Date(now+120000).toISOString(),c=cur&&cur<=lim?cur:'';
+  (rows||[]).forEach(function(r){var u=r&&r.updated_at;if(u&&u<=lim&&(!c||u>c))c=u;});
+  return c||new Date(now-60000).toISOString();}
+/* عودة التبويب للظهور بعد غياب ≥ 15 ث: مزامنة فورية للمراكز والخطط (الأعطال لها معالجها الخاص) */
+(function(){var hidAt=0;document.addEventListener('visibilitychange',function(){
+  if(document.visibilityState==='hidden'){hidAt=Date.now();return;}
+  var away=hidAt?Date.now()-hidAt:0;hidAt=0;if(away<15000)return;
+  try{if(window.SESSION&&cloudOn()){if(typeof ccSync==='function')ccSync();if(typeof rcSync==='function')rcSync();}}catch(e){}});})();
 /* ⚠️ Supabase يقتطع كل استجابة عند 1000 صف بصمت (Content-Range: 0-999) — أي جدول يتجاوز هذا العدد
    يُقرأ ناقصًا بلا أي خطأ. هذه الدالة تجلبه كاملًا على دفعات 1000، مع إضافة عمود ترتيب فريد
    (opts.key، الافتراضي id) إلى الترتيب المطلوب كي لا تتكرر صفوف أو تُتخطّى بين الدفعات.
@@ -6408,7 +6425,7 @@ function importFullBackupFile(file){
 var MON={date:'',branch:'',rows:[],statusMap:{},open:{},_wired:false,_pollT:null,_clockT:null,_loadSeq:0};
 var MON_EXEC_TODAY=null;
 var MON_STATUS_KEY='mon_status_v1';
-var MON_POLL_MS=15000;
+var MON_POLL_MS=30000; /* (2026-12-03) كان 15 ث — خفض استهلاك Supabase؛ حالات التغذية لا تتغير بالثواني */
 
 function monEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function monTimeStr(){try{return new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'});}catch(e){var d=new Date();return d.toTimeString().slice(0,8);}}
@@ -6761,6 +6778,7 @@ async function monRefresh(preserveScroll){
 }
 async function monPoll(){
   if(!document.body.classList.contains('mon-open'))return;
+  if(!m360BgTick('mon'))return;
   var date=MON.date;
   var fresh=await monFetchStatus(date);
   if(date!==MON.date)return;
@@ -7654,9 +7672,14 @@ async function ccSync(force){
       try{await cloudUpsert('cc_events',ccRowBody(dr),'k');delete dr._dirty;}catch(e){}}
     var since=localISO(new Date(now-45*24*3600*1000));
     /* الصفوف بلا تاريخ (المراكز، الروابط، قائمة البنوك، بنوك المراكز، صف التصفير sys) تُجلب دائمًا */
-    var rows=await cloudSelectAll('cc_events','select=*&or=(kind.eq.center,kind.eq.userlink,kind.eq.banklist,kind.eq.cbanks,kind.eq.sys,kind.eq.perms,date.gte.'+since+')',{key:'k'});
+    /* (2026-12-03) تزايدي: قراءة كاملة أول مرة وكل 10 دقائق (أو force)، وبينها ما تغيّر فقط منذ المؤشر − 10 دقائق
+       (هامش لساعات الأجهزة: updated_at يكتبه الجهاز). كانت كل مزامنة (كل 15 ث) تجلب ~855 صفًا كاملًا. */
+    var ccFull=force||!CC._cur||!CC._fullAt||(now-CC._fullAt)>600000||now<CC._fullAt;
+    var rows=await cloudSelectAll('cc_events','select=*&or=(kind.eq.center,kind.eq.userlink,kind.eq.banklist,kind.eq.cbanks,kind.eq.sys,kind.eq.perms,date.gte.'+since+')'
+      +(ccFull?'':('&updated_at=gt.'+encodeURIComponent(new Date(Date.parse(CC._cur)-600000).toISOString()))),{key:'k'});
     window.CC_TABLE_OK=true;
     if(Array.isArray(rows)){
+      if(ccFull)CC._fullAt=now;CC._cur=m360CurNext(CC._cur,rows);
       rows.forEach(function(r){
         var loc=CC_ROWS[r.k];
         var rec={k:r.k,date:r.date||'',city:r.city||'',center_id:r.center_id||'',kind:r.kind||'',data:_umParsePerms(r.data,{})||{},updated_by:r.updated_by||'',updated_at:r.updated_at||'',deleted:!!r.deleted};
@@ -9078,6 +9101,7 @@ function ccOnPlanApproved(date,city){
 setInterval(function(){
   try{
     if(!cloudOn())return;
+    if(!m360BgTick('cc'))return; /* تبويب مخفي: مرة كل دقيقتين بدل كل 15 ث */
     var ccOpen=document.body.classList.contains('cc-open');
     var atmOpen=document.body.classList.contains('atm-open');
     var dashOpen=document.body.classList.contains('dash-open');
@@ -9221,9 +9245,13 @@ async function rcSync(force){
       ors.push('and(kind.eq.fplan,date.gte.'+RC.from+',date.lte.'+RC.to+')');
       ors.push('and(kind.eq.stmt,date.gte.'+RC.from+',date.lte.'+RC.to+')');
     }
-    var rows=await cloudSelectAll('recon_events','select=*&or=('+ors.join(',')+')',{key:'k'});
+    /* (2026-12-03) تزايدي مثل ccSync: كامل أول مرة/كل 10 دقائق/عند تغيّر النطاق، وبينها ما تغيّر فقط */
+    var rcSig=ors.join(','),rcFull=force||!RC._cur||RC._sig!==rcSig||!RC._fullAt||(now-RC._fullAt)>600000||now<RC._fullAt;
+    var rows=await cloudSelectAll('recon_events','select=*&or=('+rcSig+')'
+      +(rcFull?'':('&updated_at=gt.'+encodeURIComponent(new Date(Date.parse(RC._cur)-600000).toISOString()))),{key:'k'});
     window.RC_TABLE_OK=true;
     if(Array.isArray(rows)){
+      if(rcFull){RC._fullAt=now;RC._sig=rcSig;}RC._cur=m360CurNext(RC._cur,rows);
       rows.forEach(function(r){
         var loc=RC_ROWS[r.k];
         /* الأنواع الملغاة (def/set/match/att) تُتجاهل نهائيًا — المسموح: الخطط والإفادات وقاموس الأكواد */
@@ -12680,14 +12708,42 @@ function mfNewId(){var d=new Date(mfNow());var s='F'+String(d.getFullYear()).sli
   var c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';for(var i=0;i<5;i++)s+=c.charAt(Math.floor(Math.random()*c.length));return s;}
 
 /* ───────── التخزين: محلي فوري + السحابة (recon_events) ───────── */
-function mfLoadLocal(){try{var s=localStorage.getItem(MF_LS);if(s){var o=JSON.parse(s);if(o&&typeof o==='object')MF.rows=o;}}catch(e){}
-  try{var dr=localStorage.getItem(MF_DRAFT_LS);if(dr){var a=JSON.parse(dr);if(Array.isArray(a))MF.draft=a;}}catch(e){}}
-function mfSaveLocal(){try{
-  /* كاش الجهاز: النشط + المحوّل + ما أُغلق خلال ٦٠ يومًا (السحابة هي المرجع الدائم) */
-  var cut=localISO(new Date(mfNow()-60*864e5));var o={};
+/* (2026-12-03) كاش البلاغات الكامل في IndexedDB مع المؤشر التزايدي: كان الكاش في localStorage (حدّه ~5MB) وبيانات ١٢٠ يومًا ~20MB
+   فيفشل الحفظ بصمت، والمؤشر لا يُحفظ أصلًا — فكان كل فتح/تحديث للصفحة يعيد تنزيل كل البلاغات (~3.4MB مضغوطة) من Supabase.
+   الآن: يُحمَّل الكاش والمؤشر من الجهاز ثم تُجلب التغييرات فقط. localStorage يبقى للنشط وغير المرفوع فقط (صغير). */
+var MF_IDB_KEY='rows|'+String((typeof CLOUD!=='undefined'&&CLOUD.url)||'');
+function mfIdb(mode,fn){return new Promise(function(res){try{if(!window.indexedDB)return res(null);
+  var rq=indexedDB.open('m360_mf',1);rq.onupgradeneeded=function(){try{rq.result.createObjectStore('kv');}catch(e){}};
+  rq.onerror=function(){res(null);};
+  rq.onsuccess=function(){try{var db=rq.result,tx=db.transaction('kv',mode),st=tx.objectStore('kv'),out=fn(st);
+    tx.oncomplete=function(){db.close();res(out&&out.result!==undefined?out.result:true);};tx.onerror=tx.onabort=function(){db.close();res(null);};}catch(e){res(null);}};}catch(e){res(null);}});}
+function mfIdbLoad(){return mfIdb('readonly',function(st){return st.get(MF_IDB_KEY);}).then(function(v){
+  if(!v||typeof v!=='object'||!v.rows)return false;
+  Object.keys(v.rows).forEach(function(k){var c=v.rows[k],l=MF.rows[k];if(!c||!c.d)return;
+    if(!l||(!l._dirty&&String(c.updated_at||'')>String(l.updated_at||'')))MF.rows[k]=c;});
+  /* المؤشر يُستأنف فقط إن كان حديثًا (≤ ٧ أيام) وقبل ساعة الخادم؛ وإلا قراءة كاملة كالسابق */
+  var now=mfNow();if(!MF.cursor&&v.cursor&&v.minDate){var t=Date.parse(v.cursor);
+    if(!isNaN(t)&&t<=now+120000&&now-t<7*864e5){MF.cursor=v.cursor;MF.minDate=v.minDate;}}
+  MF.ver++;return true;}).catch(function(){return false;});}
+var _mfIdbT=null,_mfIdbLast=0;
+/* الحفظ مجمّع: مرة كل دقيقة على الأكثر (الكاش كبير — لا يُكتب مع كل تغيير) */
+function mfIdbSaveSoon(){if(_mfIdbT)return;var wait=Math.max(3000,60000-(Date.now()-_mfIdbLast));
+  _mfIdbT=setTimeout(function(){_mfIdbT=null;_mfIdbLast=Date.now();
+  var cut=MF.minDate||localISO(new Date(mfNow()-120*864e5)),o={};
   Object.keys(MF.rows).forEach(function(k){var r=MF.rows[k];if(!r||!r.d)return;
     if(r._dirty||r.d.st==='open'||r.d.st==='assigned'||r.d.st==='vendor'||String(r.d.fdate||'')>=cut)o[k]=r;});
-  localStorage.setItem(MF_LS,JSON.stringify(o));}catch(e){}}
+  var val={rows:o,cursor:MF.cursor||'',minDate:MF.cursor?(MF.minDate||''):'',at:Date.now()};
+  mfIdb('readwrite',function(st){return st.put(val,MF_IDB_KEY);});},wait);}
+function mfLoadLocal(){try{var s=localStorage.getItem(MF_LS);if(s){var o=JSON.parse(s);if(o&&typeof o==='object')MF.rows=o;}}catch(e){}
+  try{var dr=localStorage.getItem(MF_DRAFT_LS);if(dr){var a=JSON.parse(dr);if(Array.isArray(a))MF.draft=a;}}catch(e){}
+  MF._idbReady=mfIdbLoad();}
+function mfSaveLocal(){try{
+  /* localStorage: النشط + المحوّل + غير المرفوع فقط (صغير — الحفظ لا يفشل)؛ الباقي في IndexedDB */
+  var o={};
+  Object.keys(MF.rows).forEach(function(k){var r=MF.rows[k];if(!r||!r.d)return;
+    if(r._dirty||r.d.st==='open'||r.d.st==='assigned'||r.d.st==='vendor')o[k]=r;});
+  localStorage.setItem(MF_LS,JSON.stringify(o));}catch(e){}
+  try{mfIdbSaveSoon();}catch(e){}}
 function mfSaveDraft(){try{localStorage.setItem(MF_DRAFT_LS,JSON.stringify(MF.draft||[]));}catch(e){}}
 function mfRowBody(r){return {k:r.k,date:r.d.fdate||'',city:r.d.nb||'',center_id:r.d.st||'',kind:'atmf',data:JSON.stringify(r.d),updated_by:r.updated_by||'',updated_at:r.updated_at||'',deleted:false};}
 function mfFromCloud(c){var d=null;try{d=(typeof c.data==='string')?JSON.parse(c.data):c.data;}catch(e){d=null;}
@@ -12704,6 +12760,7 @@ async function mfSync(force){
   MF._syncing=(async function(){
     try{
       mfTimeSync();
+      if(MF._idbReady){try{await MF._idbReady;}catch(_i){}MF._idbReady=null;}
       var dk=Object.keys(MF.rows).filter(function(k){return MF.rows[k]&&MF.rows[k]._dirty;});
       if(dk.length){try{await cloudUpsert('recon_events',dk.map(function(k){return mfRowBody(MF.rows[k]);}),'k');dk.forEach(function(k){if(MF.rows[k])delete MF.rows[k]._dirty;});}catch(e){}}
       var q;
@@ -12735,6 +12792,7 @@ async function mfSync(force){
       try{if(await mfReconcile())changed=true;}catch(_r){}
       MF.tableOk=true;MF.loaded=true;MF.lastSync=Date.now();
       if(changed){MF.ver++;mfSaveLocal();}
+      else if(Date.now()-_mfIdbLast>600000)mfIdbSaveSoon(); /* يحفظ تقدّم المؤشر حتى بلا تغييرات */
       return true;
     }catch(e){MF.tableOk=false;MF.loaded=true;return false;}
     finally{MF._syncing=null;}
@@ -12747,7 +12805,7 @@ async function mfSync(force){
    لا تعتمد على ساعة أي جهاز، فتتطابق كل الأجهزة خلال دقيقة مهما كانت التوقيتات المكتوبة. */
 async function mfReconcile(){
   if(!cloudOn()||MF._recon)return false;
-  if(MF.reconAt&&Date.now()-MF.reconAt>=0&&Date.now()-MF.reconAt<55000)return false;
+  if(MF.reconAt&&Date.now()-MF.reconAt>=0&&Date.now()-MF.reconAt<175000)return false; /* (2026-12-03) كل 3 دقائق بدل كل دقيقة — خفض استهلاك Supabase؛ «تحديث» والعودة من الخمول تفرضانها فورًا */
   MF._recon=true;var changed=false;
   try{
     var since=localISO(new Date(mfNow()-3*864e5));
@@ -14847,7 +14905,7 @@ function mfBadges(){
   }catch(e){}
 }
 setInterval(function(){
-  if(!window.SESSION)return;var bc=document.body.classList;
+  if(!window.SESSION)return;if(!m360BgTick('mf'))return;var bc=document.body.classList;
   if(!(bc.contains('mf-open')||bc.contains('atm-open')||bc.contains('mon-open')||bc.contains('exec-open')||bc.contains('dash-open')||bc.contains('home-open')))return;
   var v0=MF.ver;
   /* الموظفون: تحديث من القاعدة كل 5 دقائق أثناء فتح قسم الأعطال أو قسم الصراف (قوائم التكليف وخطط التغذية والأرقام) */
