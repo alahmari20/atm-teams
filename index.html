@@ -15003,6 +15003,7 @@ body.ecrole #homeOverlay .home-card:not(.ec){display:none}
 body.ecrole #homeOverlay .home-dash-row{display:none}
 .ec-parts td input{min-width:60px}
 .ec-mini{font-size:11.5px;color:var(--muted)}
+.ec-cas{display:inline-block;width:1.25em;height:1.25em;vertical-align:-.22em;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23c9d6e3'/><stop offset='1' stop-color='%236b8197'/></linearGradient></defs><rect x='11' y='1.5' width='10' height='5' rx='2' fill='none' stroke='%23a9bccd' stroke-width='2'/><rect x='2.5' y='5.5' width='27' height='24' rx='3' fill='url(%23g)' stroke='%232b3a4a' stroke-width='1.2'/><rect x='2.5' y='5.5' width='3.2' height='24' rx='1.5' fill='%234a5e72'/><rect x='26.3' y='5.5' width='3.2' height='24' rx='1.5' fill='%234a5e72'/><rect x='7.5' y='9' width='17' height='9.5' rx='1.4' fill='%230e1d2a'/><rect x='8.8' y='10.4' width='14.4' height='2.2' rx='.5' fill='%2386efac'/><rect x='8.8' y='13.1' width='14.4' height='2.2' rx='.5' fill='%2334d399'/><rect x='8.8' y='15.8' width='14.4' height='1.6' rx='.5' fill='%23159d6a'/><rect x='8' y='21.5' width='7' height='5' rx='.8' fill='%23eef3f7'/><path d='M9.3 22.6v2.8M10.5 22.6v2.8M11.4 22.6v2.8M12.6 22.6v2.8M13.6 22.6v2.8' stroke='%23223' stroke-width='.6'/><circle cx='21.5' cy='24' r='2.4' fill='%23fbbf24' stroke='%23926a0f' stroke-width='.8'/><rect x='21' y='23' width='1' height='2' fill='%23604000'/></svg>") center/contain no-repeat}
 #ecOverlay a,#ecModalBox a{color:#93c5fd;text-decoration:none;font-weight:700}
 .ec-scroll td .ec-st{white-space:normal;line-height:1.5}
 #ecOverlay a:hover,#ecModalBox a:hover{text-decoration:underline}
@@ -15059,6 +15060,8 @@ var EC_LS='ec_rows_v1';
 var EC_KINDS=['ecbox','eclock','ecreq','ecinv','ecexc','ecset'];
 var EC_ROLE_LBL={ecmgr:'الإدارة الرئيسية للقنوات الإلكترونية',ectech:'فني صيانة الصناديق',ecws:'الورشة المركزية للصيانة',ecstore:'أمين المستودع الرئيسي',eclocktech:'فني الأقفال'};
 function ecRoleTitle(r){return EC_ROLE_LBL[r]||'';}
+/* أيقونة صندوق الصراف الفعلي (كاسيت معدني) بدل رمز الكرتون */
+var EC_CAS='<i class="ec-cas" aria-hidden="true"></i>';
 try{if(typeof PERM_DEFS!=='undefined'&&!PERM_DEFS.some(function(d){return d.k==='ec';}))PERM_DEFS.push({k:'ec',t:'قسم إدارة القنوات الإلكترونية (صناديق الصراف والأقفال الإلكترونية)'});}catch(e){}
 
 /* ───────── الحالات والمواقع ───────── */
@@ -15279,7 +15282,7 @@ function ecQrUrl(d){var base=(location.origin&&location.origin!=='null'?location
 <script>
 /* ═══════════ الواجهة: الفتح، التبويبات، اللوحة، القوائم، سجل الأصل ═══════════ */
 function ecTabsFor(){var r=ecRole(),t=[['dash','📊 لوحة المؤشرات']];
-  if(['eclocktech','ecstore'].indexOf(r)<0||ecIsAdmin())t.push(['box','📦 صناديق الصراف']);
+  if(['eclocktech','ecstore'].indexOf(r)<0||ecIsAdmin())t.push(['box',EC_CAS+' صناديق الصراف']);
   if(['ectech','ecws'].indexOf(r)<0||ecIsAdmin())t.push(['lock','🔐 الأقفال الإلكترونية']);
   if(['ectech','ecws'].indexOf(r)<0||ecIsAdmin())t.push(['req','📝 طلبات صرف الأقفال']);
   t.push(['alerts','🔔 التنبيهات والمهام']);
@@ -15343,7 +15346,7 @@ function ecDashHTML(){
   var k=function(v,lb,cls,go){return '<div class="ec-kpi '+cls+'" data-ecgo="'+go+'"><div class="v">'+v+'</div><div class="l">'+lb+'</div></div>';};
   var h='<div class="ec-bar">'+(my?'<span class="mf-chip info">مركز النقد: '+ecEsc(ecCtrLbl(my))+'</span>':'<div class="ec-filters" style="margin:0"><div class="fld"><label>مركز النقد</label><select data-ecf="dc">'+ecCtrOpts(fc,true)+'</select></div></div>')+
     '<span class="ec-mini">تتحدث المؤشرات لحظيًا بعد اعتماد أي حركة · آخر مزامنة: '+(EC.lastSync?mfHM(new Date(EC.lastSync)):'—')+'</span></div>';
-  h+='<div class="ec-sec">📦 صناديق الصراف الآلي</div><div class="ec-kpis">'+
+  h+='<div class="ec-sec">'+EC_CAS+' صناديق الصراف الآلي</div><div class="ec-kpis">'+
     k(b.tot,'إجمالي الصناديق','blue','box|')+k(b.ok,'العاملة (يعمل وجاهز)','green','box|ok')+k(b.mnt,'تحت الصيانة داخل المركز','gold','box|mnt')+
     k(b.ws,'في الورشة المركزية','violet','box|ws')+k(b.dmg,'التالفة','red','box|dmg')+k(b.ready,'الجاهزة للاستخدام (العاملة + المُصانة)','teal','box|ready')+
     k(b.fixed,'تمت صيانتها وجاهزة للتشغيل','teal','box|fixed')+k(b.tech,'لدى الفنيين','grey','box|@tech')+'</div>';
@@ -15364,7 +15367,7 @@ function ecDashHTML(){
   /* حسب النوع */
   var types={};boxes.forEach(function(d){var t=d.type||'غير محدد';types[t]=types[t]||{tot:0,ok:0,fixed:0,mnt:0,ws:0,dmg:0,tech:0};var x=types[t];x.tot++;x[d.st]=(x[d.st]||0)+1;if(d.loc==='tech')x.tech++;});
   h+='<div class="ec-sec">🗂️ الصناديق حسب النوع'+(fc?(' — '+ecEsc(ecCtrLbl(fc))):'')+'</div><div class="ec-scroll" style="max-height:none"><table class="mf-table" style="min-width:760px"><thead><tr><th>نوع الصندوق</th><th>الإجمالي</th><th>العاملة</th><th>الجاهزة</th><th>لدى الفنيين</th><th>تحت الصيانة</th><th>في الورشة</th><th>التالفة</th></tr></thead><tbody>';
-  var tk=Object.keys(types).sort();if(!tk.length)h+='<tr><td colspan="8" class="ec-mini">لا توجد صناديق مسجلة بعد — سجّلها من تبويب «📦 صناديق الصراف» أو ارفعها بملف Excel.</td></tr>';
+  var tk=Object.keys(types).sort();if(!tk.length)h+='<tr><td colspan="8" class="ec-mini">لا توجد صناديق مسجلة بعد — سجّلها من تبويب «صناديق الصراف» أو ارفعها بملف Excel.</td></tr>';
   tk.forEach(function(t){var x=types[t];h+='<tr><td class="l">'+ecEsc(t)+'</td><td>'+x.tot+'</td><td>'+(x.ok||0)+'</td><td>'+((x.ok||0)+(x.fixed||0))+'</td><td>'+x.tech+'</td><td>'+(x.mnt||0)+'</td><td>'+(x.ws||0)+'</td><td>'+(x.dmg||0)+'</td></tr>';});
   h+='</tbody></table></div>';
   /* ملخص التنبيهات */
@@ -15458,7 +15461,7 @@ function ecActName(a){return {reg:'تسجيل الأصل',imp:'تسجيل/تحد
   back:'إرجاع للمستودع',srecv:'استلام المستودع للمرتجع',xfer:'نقل عهدة معتمد',prog:'إرسال للبرمجة — مركز المراقبة',progdone:'تمت البرمجة',lmaint:'صيانة القفل',okst:'تحديث الحالة إلى سليم',inv:'جرد إلكتروني'}[a]||a;}
 function ecOpenAsset(k){var r=EC.rows[k];if(!r||!r.d){alert('الأصل غير موجود: '+k);return;}var d=r.d,isL=d.t==='lock';
   var lf=ecLife(d),acts=isL?ecLockActions(d):ecBoxActions(d);
-  var h='<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start"><div style="flex:1;min-width:250px"><h3 style="margin:0 0 6px">'+(isL?'🔐 قفل إلكتروني':'📦 صندوق صراف')+' — <span style="direction:ltr;unicode-bidi:isolate">'+ecEsc(d.sn)+'</span></h3>'+
+  var h='<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start"><div style="flex:1;min-width:250px"><h3 style="margin:0 0 6px">'+(isL?'🔐 قفل إلكتروني':EC_CAS+' صندوق صراف')+' — <span style="direction:ltr;unicode-bidi:isolate">'+ecEsc(d.sn)+'</span></h3>'+
     '<div>'+(isL?ecStChip(d.st,ecLockStLbl(d)):ecStChip(d.st,ecBoxStLbl(d)))+' '+(d.pend?ecStChip('pend',ecPendLbl(d)):'')+' '+(d.stage?ecStChip('unk',ecStageLbl(d)):'')+'</div>'+
     '<div class="ec-grid2">';
   var F=function(l,v){h+='<div><b>'+l+'</b>'+ecEsc(v==null||v===''?'—':v)+'</div>';};
@@ -15941,7 +15944,7 @@ function ecAlertsHTML(){var all=ecAlerts(),bad=all.filter(function(a){return a.l
   return h;}
 /* المهام = ما ينتظر هذا المستخدم فقط (استلام، تقرير، اعتماد، إعادة) — لا تُعدّ الإجراءات الاختيارية مثل التحويل للصيانة مهامًا */
 var EC_TASK_ACTS={recv:1,rep:1,wsok:1,wsrecv:1,wsfin:1,wsret:1,ret:1,crecv:1,orecv:1,svc:1};
-function ecMyTasks(){var out=[];ecAll('ecbox').forEach(function(d){var k=ecKey('ecbox',d.sn);ecBoxActions(d).filter(function(a){return a.main&&EC_TASK_ACTS[a.id];}).forEach(function(a){out.push({ic:'📦',t:'الصندوق '+d.sn+' — '+(ecStageLbl(d)||ecBoxStLbl(d))+' · '+ecCtrLbl(d.center),act:a.id,btn:a.label.replace(/^\S+\s/,''),k:k});});});
+function ecMyTasks(){var out=[];ecAll('ecbox').forEach(function(d){var k=ecKey('ecbox',d.sn);ecBoxActions(d).filter(function(a){return a.main&&EC_TASK_ACTS[a.id];}).forEach(function(a){out.push({ic:EC_CAS,t:'الصندوق '+d.sn+' — '+(ecStageLbl(d)||ecBoxStLbl(d))+' · '+ecCtrLbl(d.center),act:a.id,btn:a.label.replace(/^\S+\s/,''),k:k});});});
   ecAll('eclock').forEach(function(d){if(d.loc==='store'||d.loc==='tech'||d.loc==='center'){if(!d.pend)return;}var k=ecKey('eclock',d.sn);
     ecLockActions(d).filter(function(a){return a.main&&a.id!=='issue'&&a.id!=='inst'&&a.id!=='rem'&&a.id!=='okst'&&a.id!=='xfer';}).forEach(function(a){out.push({ic:'🔐',t:'القفل '+d.sn+' — '+ecLockLocLbl(d),act:a.id,btn:a.label.replace(/^\S+\s/,''),k:k});});});
   if(ecRole()==='ecmgr'||ecRole()==='admin'||ecRole()==='monitor')return out.slice(0,60);return out;}
@@ -15969,7 +15972,7 @@ window.ecCmd_xcNote=function(id){var a=ecAlerts().find(function(z){return z.id==
 /* ───────── الجرد الإلكتروني ───────── */
 function ecInvScopes(){var o=[],my=ecMyCenter(),r=ecRole();
   var cs=my?[my]:ecCenters();
-  if(r!=='ecstore')cs.forEach(function(c){o.push(['box|'+c,'📦 صناديق مستودع مركز '+ecCtrLbl(c)]);});
+  if(r!=='ecstore')cs.forEach(function(c){o.push(['box|'+c,'صناديق مستودع مركز '+ecCtrLbl(c)]);});
   if(ecCanWs())o.push(['boxws|','🏭 صناديق الورشة المركزية']);
   if(ecCanStore()||ecRole()==='monitor')o.push(['lockstore|','🔐 أقفال المستودع الرئيسي']);
   if(ecCanProg())o.push(['lockprog|','💻 أقفال تحت البرمجة (مركز المراقبة)']);
