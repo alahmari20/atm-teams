@@ -9298,6 +9298,9 @@ async function rcSync(force){
 /* ---- تعريف هوية الجهاز + IP (لسجل التدقيق «إن أمكن») ---- */
 window._rcIP='';window._rcIPTried=false;
 function rcFetchIP(){
+  /* (2026-12-06) معطّل: سياسة CSP للصفحة (connect-src) تمنع api.ipify.org فلم يُسجَّل IP قط، وكان الطلب يُظهر خطأ في كل تحميل.
+     السماح به يعني إرسال IP المستخدمين لجهة خارجية — لذا أُبقي الحقل فارغًا كما كان فعليًا. */
+  window._rcIPTried=true;return;
   if(window._rcIPTried||!navigator.onLine)return;window._rcIPTried=true;
   try{var ctl=(typeof AbortController!=='undefined')?new AbortController():null;
     if(ctl)setTimeout(function(){try{ctl.abort();}catch(e){}},4000);
