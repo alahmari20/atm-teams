@@ -2855,8 +2855,9 @@ function lockOf(id){if(!id)return '';var k=String(id).trim();var a=ATMS.find(fun
 function cityCenter(){const l=cityAtms();if(!l.length)return[24.5,45];return[l.reduce((s,a)=>s+a.lat,0)/l.length,l.reduce((s,a)=>s+a.lng,0)/l.length];}
 function rebuildCitySelect(){
   let cities=[...new Set(ATMS.map(a=>a.c))].filter(branchOk);
-  if(SESSION&&SESSION.role==='branch')cities=cities.filter(c=>c===SESSION.city);
-  let opts=cities.map(c=>`<option ${c===currentCity?'selected':''}>${c} (${ATMS.filter(a=>a.c===c).length})</option>`);
+  /* المقارنة بمفتاح normBranch: حساب الفرع يُكتب «أبها» والأجهزة «ابها» — المطابقة الحرفية كانت تُفرغ القائمة لفرع أبها */
+  if(SESSION&&SESSION.role==='branch')cities=cities.filter(c=>normBranch(c)===normBranch(SESSION.city));
+  let opts=cities.map(c=>`<option ${normBranch(c)===normBranch(currentCity)?'selected':''}>${c} (${ATMS.filter(a=>a.c===c).length})</option>`);
   if(!SESSION||SESSION.role==='admin'||SESSION.role==='viewer'||SESSION.role==='ops'||SESSION.role==='ccmgr'||SESSION.role==='opsedit')opts.unshift(`<option ${currentCity==='كل المملكة'?'selected':''}>كل المملكة</option>`);
   document.getElementById('citySel').innerHTML=opts.join('');
 }
@@ -4810,8 +4811,8 @@ function fillUserMgmt(){
   var _isAdmin=(typeof isAdminUser==='function')?isAdminUser():false;
   var _accts=ACCOUNTS.filter(function(a){return _isAdmin||a.r!=='admin';});
   sel.innerHTML='<option value="">— جديد —</option>'+_accts.map(a=>`<option value="${itEsc(a.u)}">${itEsc(a.u)} — ${(a.r==="ops"?opsTitle(a.u):roleAr[a.r])||itEsc(a.c)||a.r}${a.r==='branch'?(' '+itEsc(a.c)):''}${a.active===false?' ⛔':''}</option>`).join('');
-  const cs=document.getElementById('umCity');if(cs){const cur=cs.value;const cities=[...new Set([...ATMS.map(a=>a.c),...EMPLOYEES.map(e=>e.c),...ACCOUNTS.filter(a=>a.r==='branch'&&a.c&&a.c!=='*').map(a=>a.c),...allExtraBranches()].filter(branchOk))].sort();cs.innerHTML=cities.map(c=>`<option value="${itEsc(c)}">${itEsc(c)}</option>`).join('');if(cur&&cities.indexOf(cur)>=0)cs.value=cur;}
-  const chips=document.getElementById('umBranchChips');if(chips){const cities=[...new Set([...ATMS.map(a=>a.c),...EMPLOYEES.map(e=>e.c),...allExtraBranches()].filter(branchOk))].sort();
+  const cs=document.getElementById('umCity');if(cs){const cur=cs.value;const cities=branchUniq([...ATMS.map(a=>a.c),...EMPLOYEES.map(e=>e.c),...ACCOUNTS.filter(a=>a.r==='branch'&&a.c&&a.c!=='*').map(a=>a.c),...allExtraBranches()]).sort();cs.innerHTML=cities.map(c=>`<option value="${itEsc(c)}">${itEsc(c)}</option>`).join('');if(cur){var _cm=cities.find(c=>normBranch(c)===normBranch(cur));if(_cm)cs.value=_cm;}}
+  const chips=document.getElementById('umBranchChips');if(chips){const cities=branchUniq([...ATMS.map(a=>a.c),...EMPLOYEES.map(e=>e.c),...allExtraBranches()]).sort();
     chips.innerHTML=cities.map(c=>`<button type="button" class="um-bchip" data-c="${itEsc(c)}" style="background:rgba(45,212,191,.1);border:1px solid var(--line);border-radius:8px;padding:3px 9px;font-size:12px;color:var(--ink);cursor:pointer">${itEsc(c)}</button>`).join('');
     chips.querySelectorAll('.um-bchip').forEach(function(b){b.onclick=function(){const rl=document.getElementById('umRole');if(rl){rl.value='branch';}const c2=document.getElementById('umCity');if(c2){c2.disabled=false;c2.value=b.getAttribute('data-c');}};});}
   try{renderUMTable();fillPermUsers();}catch(e){}
@@ -4823,7 +4824,8 @@ function umLoad(u){var _t=ACCOUNTS.find(x=>x.u===u);
   umCurrent=u;const a=ACCOUNTS.find(x=>x.u===u);
   document.getElementById('umUser').value=a?a.u:'';document.getElementById('umPass').value='';
   document.getElementById('umRole').value=a?a.r:'branch';
-  if(a&&a.c&&a.c!=='*')document.getElementById('umCity').value=a.c;
+  /* اختيار الخيار المطابق بمفتاح normBranch (قد يُخزَّن الحساب «المدينة » بمسافة أو «ابها» بلا همزة) — لا يُفرَّغ حقل المدينة */
+  if(a&&a.c&&a.c!=='*'){var _uc=document.getElementById('umCity'),_uo=[].find.call(_uc.options,function(o){return normBranch(o.value)===normBranch(a.c);});_uc.value=_uo?_uo.value:a.c;}
   document.getElementById('umCity').disabled=(a&&a.r!=='branch'&&a.r!=='cc'&&a.r!=='ectech'&&a.r!=='eclocktech');
   if(document.getElementById('umActive'))document.getElementById('umActive').checked=(a?(a.active!==false):true);
   if(typeof umCCRefresh==='function')umCCRefresh(a);
@@ -5215,8 +5217,9 @@ function ncRender(){var el=document.getElementById('ncList'),cn=document.getElem
 /* تخزين محلي للأسطول والخطط والسجل (للنسخة المحلية الاحتياطية + الرجوع عند عدم الاتصال) */
 function persistFleet(){try{localStorage.setItem('fleet_v1',JSON.stringify(FLEET));}catch(e){}}
 /* ==== توحيد أسماء فروع الأسطول (يدمج أبها/ابها/إبها في خيار واحد) ==== */
-function fleetBranchKey(b){return String(b==null?'':b).replace(/المكرمة|المكرمه|المنورة|المنوره/g,'').trim().replace(/\s+/g,' ').replace(/[أإآٱ]/g,'ا');}
-var FLEET_BRANCH_CANON={'ابها':'أبها','الورشة المركزية ابها':'الورشة المركزية أبها','الحدا':'الورشة المركزية بجدة'};/* الحدا أُعيدت تسميتها إلى الورشة المركزية بجدة — لا تُحتسب كفرع (isCentralWorkshop) */
+function fleetBranchKey(b){var k=String(b==null?'':b).replace(/المكرمة|المكرمه|المنورة|المنوره/g,'').trim().replace(/\s+/g,' ').replace(/[أإآٱ]/g,'ا');return k==='جيزان'?'جازان':k;}
+/* (2026-12-06) اسم عرض واحد لكل فرع: كانت مركبات «مكة» و«مكة المكرمة» تظهر فرعين، وكذلك «المدينة»/«المدينة المنورة» و«جيزان»/«جازان» */
+var FLEET_BRANCH_CANON={'ابها':'أبها','الورشة المركزية ابها':'الورشة المركزية أبها','الحدا':'الورشة المركزية بجدة','مكة':'مكة المكرمة','المدينة':'المدينة المنورة','جازان':'جازان'};/* الحدا أُعيدت تسميتها إلى الورشة المركزية بجدة — لا تُحتسب كفرع (isCentralWorkshop) */
 function fleetBranchCanon(b){var raw=String(b==null?'':b).trim().replace(/\s+/g,' ');if(!raw)return raw;var k=fleetBranchKey(raw);return FLEET_BRANCH_CANON[k]||raw;}
 function normalizeFleetBranches(){try{
 (FLEET.vehicles||[]).forEach(function(v){v.branch=fleetBranchCanon(v.branch);});
@@ -5582,6 +5585,9 @@ function normBranch(s){s=String(s||'').trim();s=s.replace(/[أإآ]/g,'ا');s=s.
 function branchOk(c){c=String(c==null?'':c).trim();return !!c&&/[؀-ۿ]/.test(c)&&!/SEC_TEST/i.test(c);}
 function isCentralWorkshop(b){return /الورشة المركزية|ورشة مركزية/.test(String(b||''));}
 function dashBranchLabel(k){var d={'مكة':'مكة المكرمة','المدينة':'المدينة المنورة','ابها':'أبها','الورشة المركزية ابها':'الورشة المركزية أبها'};return d[k]||k;}
+/* قائمة فروع بلا تكرار إملائي (ابها/أبها، مكة/مكة المكرمة، جيزان/جازان، مسافات زائدة): اسم واحد لكل مفتاح normBranch */
+function branchUniq(list){var m={};(list||[]).forEach(function(c){c=String(c==null?'':c).trim().replace(/\s+/g,' ');if(!branchOk(c))return;var k=normBranch(c);if(!m[k])m[k]=c;});
+  return Object.keys(m).map(function(k){var l=dashBranchLabel(k);return l!==k?l:m[k];});}
 /* الرقم الوظيفي بجانب اسم الموظف — نص خالص «(#12345)» يصلح للشاشات والتقارير وExcel معًا */
 function empEidTxt(nm){try{var e=empByName(nm);return (e&&e.eid)?(' (#'+String(e.eid)+')'):'';}catch(x){return '';}}
 function empNameEid(nm){nm=String(nm||'').trim();return nm?(nm+empEidTxt(nm)):'';}
@@ -5827,16 +5833,18 @@ async function renderDash(){
   var _isBranch=window.SESSION&&SESSION.role==='branch';
   if(_isBranch){const myCity=SESSION.city;log=log.filter(e=>normBranch(e.c)===normBranch(myCity));plans=plans.filter(p=>normBranch(p.city)===normBranch(myCity));}
   if(_nbSel){log=log.filter(e=>normBranch(e.c)===_nbSel);plans=plans.filter(p=>normBranch(p.city)===_nbSel);}
-  let cities=[...new Set(ATMS.map(a=>a.c))].filter(branchOk);
-  if(_isBranch)cities=cities.filter(c=>c===SESSION.city);
-  if(_nbSel)cities=cities.filter(c=>normBranch(c)===_nbSel);
-  const devByCity={};cities.forEach(c=>{devByCity[c]=ATMS.filter(a=>a.c===c).length;});
+  /* (2026-12-06) كل المطابقات بمفتاح normBranch: الأجهزة تُكتب «ابها» بينما التغذيات والخطط «أبها»،
+     فكانت المطابقة الحرفية تُظهر فرع أبها بصفر فرق وصفر مصفحات وصفر تغذيات. العرض بالاسم الكامل عبر dashBranchLabel. */
+  let cities=[...new Set(ATMS.map(a=>a.c).filter(branchOk).map(normBranch))];
+  if(_isBranch)cities=cities.filter(c=>c===normBranch(SESSION.city));
+  if(_nbSel)cities=cities.filter(c=>c===_nbSel);
+  const devByCity={};cities.forEach(c=>{devByCity[c]=ATMS.filter(a=>normBranch(a.c)===c).length;});
   // vehicles deployed per city (from plans in range): count teams that have a vehicle
   const vehByCity={};let totVeh=0;
-  plans.forEach(p=>{const t=(p.data&&p.data.teams)||[];const n=t.filter(x=>x.vehicle).length;vehByCity[p.city]=(vehByCity[p.city]||0)+n;totVeh+=n;});
+  plans.forEach(p=>{const t=(p.data&&p.data.teams)||[];const n=t.filter(x=>x.vehicle).length;var pk=normBranch(p.city);vehByCity[pk]=(vehByCity[pk]||0)+n;totVeh+=n;});
   const totDev=ATMS.length;
   const feedTotal=log.reduce((s,e)=>s+e.n,0);
-  function teamsOf(c){const cl=log.filter(e=>e.c===c);if(!cl.length)return 0;const t=cl.find(e=>e.d===today)||cl.slice().sort((a,b)=>a.d<b.d?1:-1)[0];return t.teams||0;}
+  function teamsOf(c){const cl=log.filter(e=>normBranch(e.c)===c);if(!cl.length)return 0;const t=cl.find(e=>e.d===today)||cl.slice().sort((a,b)=>a.d<b.d?1:-1)[0];return t.teams||0;}
   const totTeams=cities.reduce((s,c)=>s+teamsOf(c),0);
   /* مؤشر «عدد الفروع» موحّد مع الشاشة التنفيذية عبر activeBranchKeys() (كل المصادر، مع استبعاد الورش المركزية والإدارة العامة).
      عند اختيار فرع محدد أو دخول مستخدم بدور فرع يبقى العدّ مفلترًا كما كان. */
@@ -5848,11 +5856,11 @@ async function renderDash(){
     <div class="stat"><div class="v">${totVeh}</div><div class="l">المصفحات المنزَّلة</div></div>
     <div class="stat"><div class="v">${nBranchesKPI}</div><div class="l">عدد الفروع</div></div>`;
   const maxDev=Math.max(...cities.map(c=>devByCity[c]),1);
-  let rows=cities.map(c=>{const cl=log.filter(e=>e.c===c);const tot=cl.reduce((s,e)=>s+e.n,0);const days=new Set(cl.map(e=>e.d)).size;
+  let rows=cities.map(c=>{const cl=log.filter(e=>normBranch(e.c)===c);const tot=cl.reduce((s,e)=>s+e.n,0);const days=new Set(cl.map(e=>e.d)).size;
     const last=days?cl.map(e=>e.d).sort().slice(-1)[0]:'—';
     return {c,dev:devByCity[c],teams:teamsOf(c),veh:vehByCity[c]||0,tot,days,last};}).sort((a,b)=>b.dev-a.dev);
   let html=`<table class="dash-table"><thead><tr><th>الفرع</th><th>عدد الأجهزة</th><th>عدد الفرق</th><th>المصفحات</th><th>تغذيات الفترة</th><th>أيام التشغيل</th><th>آخر تغذية</th><th>حجم الأجهزة</th></tr></thead><tbody>`;
-  rows.forEach(r=>{html+=`<tr><td class="city">${r.c}</td><td>${r.dev}</td><td>${r.teams}</td><td>${r.veh}</td><td>${r.tot}</td><td>${r.days}</td><td>${r.last}</td><td><div class="bar" style="width:${Math.round(r.dev/maxDev*100)}%"></div></td></tr>`;});
+  rows.forEach(r=>{html+=`<tr><td class="city">${dashBranchLabel(r.c)}</td><td>${r.dev}</td><td>${r.teams}</td><td>${r.veh}</td><td>${r.tot}</td><td>${r.days}</td><td>${r.last}</td><td><div class="bar" style="width:${Math.round(r.dev/maxDev*100)}%"></div></td></tr>`;});
   html+=`</tbody></table>`;document.getElementById('dashTableWrap').innerHTML=html;
   var _bw=document.getElementById('dashBranchWrap');if(_bw){_bw.innerHTML=_nbSel?renderBranchDetail(_selBranch):'';}
   /* مؤشرات المصفحات تتبع التاريخ المختار في الفلاتر (لقطة محفوظة إن وُجدت، وإلا تُوسم كحالة حالية) */
@@ -5939,7 +5947,7 @@ function emFilter(){const q=(document.getElementById('emSearch').value||'').trim
 function fillEmpMgmt(){const sel=document.getElementById('emSelect');if(!sel)return;
   const list=emFilter();sel.innerHTML=list.map(e=>`<option value="${itEsc(e.id)}">${e.eid?('['+itEsc(e.eid)+'] '):''}${itEsc(e.n)} — ${itEsc(e.c)}${e.info?(' · '+itEsc(e.info)):''}</option>`).join('');
   const cs=document.getElementById('emCity');const branch=(SESSION&&SESSION.role==='branch');
-  const cities=branch?[SESSION.city]:[...new Set([...ATMS.map(a=>a.c),...EMPLOYEES.map(e=>e.c),...allExtraBranches()].filter(branchOk))].sort();cs.innerHTML=cities.map(c=>`<option>${itEsc(c)}</option>`).join('');cs.disabled=branch;try{fillEmpFilterBranch();renderEmpTable();}catch(e){}}
+  const cities=branch?[SESSION.city]:branchUniq([...ATMS.map(a=>a.c),...EMPLOYEES.map(e=>e.c),...allExtraBranches()]).sort();cs.innerHTML=cities.map(c=>`<option>${itEsc(c)}</option>`).join('');cs.disabled=branch;try{fillEmpFilterBranch();renderEmpTable();}catch(e){}}
 function emLoad(id){emCurrent=id;const e=EMPLOYEES.find(x=>x.id===id);const S=i=>document.getElementById(i);
   S('emName').value=e?e.n:'';S('emInfo').value=e?(e.info||''):'';const eidEl=S('emEid');if(eidEl)eidEl.value=e?(e.eid||''):'';if(e&&e.c)S('emCity').value=e.c;
   var _sv=function(id,v){var el=S(id);if(el)el.value=v||'';};_sv('emNid',e&&e.nid);_sv('emMobile',e&&e.mobile);_sv('emDept',e&&e.dept);_sv('emStatus',e&&e.status);_sv('emEmail',e&&e.email);_sv('emHire',e&&e.hire);
@@ -6140,7 +6148,7 @@ function renderEmpTable(){var tb=document.querySelector('#empTable tbody');if(!t
   var fEl=document.getElementById('empFilterBranch');var f=fEl?fEl.value:'';
   var branchRole=(window.SESSION&&SESSION.role==='branch');
   var list=EMPLOYEES.slice();if(branchRole)list=list.filter(function(e){return normBranch(e.c)===normBranch(SESSION.city);});
-  if(f)list=list.filter(function(e){return e.c===f;});
+  if(f)list=list.filter(function(e){return normBranch(e.c)===normBranch(f);});
   list.sort(function(a,b){return (a.c||'').localeCompare(b.c||'','ar')||(a.n||'').localeCompare(b.n||'','ar');});
   var cnt=document.getElementById('empCount');if(cnt)cnt.textContent='— '+list.length+' موظف';
   tb.innerHTML=list.map(function(e){return '<tr><td class="r" style="font-weight:700">'+itEsc(e.n||'')+'</td><td>'+itEsc(e.eid||'—')+'</td><td class="r">'+itEsc(e.info||'—')+'</td><td>'+itEsc(e.c||'')+'</td><td>'+itEsc(e.nid||'—')+'</td><td>'+itEsc(e.mobile||'—')+'</td>'
@@ -6149,8 +6157,8 @@ function renderEmpTable(){var tb=document.querySelector('#empTable tbody');if(!t
   tb.querySelectorAll('.emp-edit').forEach(function(b){b.onclick=function(){var id=b.getAttribute('data-id');var s=document.getElementById('emSelect');if(s)s.value=id;emLoad(id);var nm=document.getElementById('emName');if(nm)nm.scrollIntoView({behavior:'smooth',block:'center'});};});
   tb.querySelectorAll('.emp-del').forEach(function(b){b.onclick=function(){emCurrent=b.getAttribute('data-id');var d=document.getElementById('emDelete');if(d)d.click();};});}
 function fillEmpFilterBranch(){var s=document.getElementById('empFilterBranch');if(!s)return;var cur=s.value;
-  var cities=[...new Set([].concat(EMPLOYEES.map(function(e){return e.c;}),ATMS.map(function(a){return a.c;}),allExtraBranches()).filter(branchOk))].sort();
-  s.innerHTML='<option value="">كل الفروع</option>'+cities.map(function(c){return '<option'+(c===cur?' selected':'')+'>'+itEsc(c)+'</option>';}).join('');}
+  var cities=branchUniq([].concat(EMPLOYEES.map(function(e){return e.c;}),ATMS.map(function(a){return a.c;}),allExtraBranches())).sort();
+  s.innerHTML='<option value="">كل الفروع</option>'+cities.map(function(c){return '<option'+(cur&&normBranch(c)===normBranch(cur)?' selected':'')+'>'+itEsc(c)+'</option>';}).join('');}
 
 (function wireMgrWindows(){
   var q=function(id){return document.getElementById(id);};
@@ -6823,7 +6831,7 @@ function monRefreshExecCache(){
 function monFillBranchOptions(){
   var sel=document.getElementById('monBranch');if(!sel)return;
   var cities=[...new Set(ATMS.map(function(a){return a.c;}))];
-  var opts='<option value="">كل الفروع</option>'+cities.map(function(c){return '<option value="'+monEsc(c)+'">'+monEsc(c)+'</option>';}).join('');
+  var opts='<option value="">كل الفروع</option>'+cities.map(function(c){return '<option value="'+monEsc(c)+'">'+monEsc(dashBranchLabel(normBranch(c)))+'</option>';}).join('');
   sel.innerHTML=opts;sel.value=MON.branch||'';
 }
 function monFillTeamOptions(){
@@ -8936,7 +8944,7 @@ function ccFillUMWidgets(){
   var citySel=document.getElementById('ccNewCity');
   if(citySel){
     var cur=citySel.value;
-    var cities=[...new Set([...ATMS.map(a=>a.c),...EMPLOYEES.map(e=>e.c),...allExtraBranches()].filter(branchOk))].sort();
+    var cities=branchUniq([...ATMS.map(a=>a.c),...EMPLOYEES.map(e=>e.c),...allExtraBranches()]).sort();
     citySel.innerHTML=cities.map(function(c){return '<option value="'+itEsc(c)+'">'+itEsc(c)+'</option>';}).join('');
     if(cur)citySel.value=cur;
   }
