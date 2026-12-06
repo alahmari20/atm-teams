@@ -3854,9 +3854,13 @@ var FLEET_TBL={vehicles:'fleet_vehicles',faults:'fleet_faults',maintenance:'flee
 async function fleetVehExists(rec,exceptId){
   var idk=function(s){return String(s==null?'':s).replace(/\s+/g,'').toUpperCase();};
   var pk=(typeof vdPlateKey==='function')?vdPlateKey(rec.plate):idk(rec.plate),vin=idk(rec.vin),ser=idk(rec.serial);
+  /* الهيكل/التسلسلي يُعتدّ بهما فقط مع تطابق أرقام اللوحة (في المصدر مركبتان مختلفتان بنفس الهيكل والتسلسلي) */
+  var pd=function(p){return String(p==null?'':p).replace(/\D/g,'');},rd=pd(rec.plate);
   var same=function(v){if(!v||(exceptId!=null&&String(v.id)===String(exceptId)))return false;
     var vp=(typeof vdPlateKey==='function')?vdPlateKey(v.plate):idk(v.plate);
-    return (pk&&vp===pk)||(vin.length>=8&&idk(v.vin)===vin)||(ser.length>=6&&idk(v.serial)===ser);};
+    if(pk&&vp===pk)return true;
+    var digitsOk=!rd||!pd(v.plate)||pd(v.plate)===rd;
+    return digitsOk&&((vin.length>=8&&idk(v.vin)===vin)||(ser.length>=6&&idk(v.serial)===ser));};
   var loc=(FLEET.vehicles||[]).find(same);if(loc)return loc;
   if(!cloudOn())return null;
   var q=function(s){return '"'+String(s).replace(/"/g,'')+'"';},or=[];
@@ -12459,7 +12463,11 @@ function vdImpBuild(b,fname){
   var byVin={},bySer={};(FLEET.vehicles||[]).forEach(function(v){var a=idKey(v.vin),b=idKey(v.serial);if(a.length>=8)byVin[a]=(byVin[a]===undefined)?v:null;if(b.length>=6)bySer[b]=(bySer[b]===undefined)?v:null;});
   var items=[],fresh=[],matched={};
   rows.forEach(function(o){
-    var v=byPlate[o._key]||byVin[idKey(o.vin)]||bySer[idKey(o.serial)];
+    /* الهيكل/التسلسلي احتياط فقط حين تتطابق أرقام اللوحة نفسها (اختلاف كتابة الحروف/المسافات فقط):
+       في المصدر هيكل وتسلسلي مكرران لمركبتين مختلفتين (538 مكة و255 الطائف) — المطابقة بهما وحدهما نقلت سجل 255 إلى 538 (2026-12-06) */
+    var pd=function(p){return String(p==null?'':p).replace(/\D/g,'');},od=pd(o.plate);
+    var fb=function(c){return (c&&od&&pd(c.plate)===od)?c:null;};
+    var v=byPlate[o._key]||fb(byVin[idKey(o.vin)])||fb(bySer[idKey(o.serial)]);
     if(!v){fresh.push(o);return;}
     matched[o._key]=1;matched[vdPlateKey(v.plate)]=1;
     var ch=[];
