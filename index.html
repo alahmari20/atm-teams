@@ -3849,6 +3849,22 @@ function faultToCloud(f){return {side:f.side,branch:f.branch,type:f.type,class:f
 function maintToCloud(m){return {side:m.side,region:m.region,type:m.type,recv_date:m.recvDate,parts_date:m.partsDate,status:m.status,done_date:m.doneDate,duration:m.duration,perf:m.perf,notes:m.notes};}
 var FLEET_TBL={vehicles:'fleet_vehicles',faults:'fleet_faults',maintenance:'fleet_maintenance'};
 /* إضافة سجل (سحابة + محلي) */
+/* (2026-12-06) هل المركبة موجودة فعلًا؟ مطابقة باللوحة (بعد التطبيع) أو رقم الهيكل أو الرقم التسلسلي —
+   أولًا في القاعدة المحمّلة ثم في النظام المركزي مباشرة (قد يكون جهاز آخر أضافها للتو). يُرجع المركبة الموجودة أو null */
+async function fleetVehExists(rec,exceptId){
+  var idk=function(s){return String(s==null?'':s).replace(/\s+/g,'').toUpperCase();};
+  var pk=(typeof vdPlateKey==='function')?vdPlateKey(rec.plate):idk(rec.plate),vin=idk(rec.vin),ser=idk(rec.serial);
+  var same=function(v){if(!v||(exceptId!=null&&String(v.id)===String(exceptId)))return false;
+    var vp=(typeof vdPlateKey==='function')?vdPlateKey(v.plate):idk(v.plate);
+    return (pk&&vp===pk)||(vin.length>=8&&idk(v.vin)===vin)||(ser.length>=6&&idk(v.serial)===ser);};
+  var loc=(FLEET.vehicles||[]).find(same);if(loc)return loc;
+  if(!cloudOn())return null;
+  var q=function(s){return '"'+String(s).replace(/"/g,'')+'"';},or=[];
+  if(rec.plate)or.push('plate.eq.'+q(String(rec.plate).trim()));if(vin.length>=8)or.push('vin.ilike.'+q(String(rec.vin).trim()));if(ser.length>=6)or.push('serial.eq.'+q(String(rec.serial).trim()));
+  if(!or.length)return null;
+  try{var rr=await cloudSelect('fleet_vehicles','select=id,side,plate,branch,vin,serial&deleted=eq.false&or=('+encodeURIComponent(or.join(','))+')');
+    if(Array.isArray(rr)){var hit=rr.map(mapVehFromCloud).find(same);if(hit)return hit;}}catch(e){}
+  return null;}
 async function fleetAdd(kind,rec){
   if(cloudOn()&&FLEET_CLOUD){
     try{
@@ -3923,6 +3939,12 @@ function openVehEdit(rec){
 }
 function gv(id){var e=document.getElementById(id);return e?sanText(e.value.trim()):'';}
 async function saveVeh(id){
+  /* حارس الضغط المتكرر: كانت كل ضغطة على «حفظ» أثناء بطء الاتصال تضيف مركبة جديدة (4 نسخ في نفس اللحظة 5 ديسمبر) */
+  if(window._vehSaving)return;window._vehSaving=true;
+  var _btn=document.querySelector('#feCard .fe-save');if(_btn){_btn.disabled=true;_btn.textContent='⏳ جارٍ الحفظ…';}
+  try{await saveVehInner(id);}finally{window._vehSaving=false;if(_btn&&document.body.contains(_btn)){_btn.disabled=false;_btn.textContent='💾 حفظ';}}
+}
+async function saveVehInner(id){
   var rec={side:gv('fv_side'),plate:gv('fv_plate'),regType:gv('fv_regType'),branch:fleetBranchCanon(gv('fv_branch')),owner:gv('fv_owner'),make:gv('fv_make'),model:gv('fv_model'),year:gv('fv_year'),serial:gv('fv_serial'),vin:gv('fv_vin'),status:gv('fv_status'),tracker:gv('fv_tracker'),trackerInstall:gv('fv_trackerInstall'),notes:gv('fv_notes')};
   if(!rec.side&&!rec.plate){alert('أدخل الرقم الجانبي أو رقم اللوحة على الأقل.');return;}
   var _vd=(typeof vdReadForm==='function'&&vdCanEdit()&&document.getElementById('vd_insEnd'))?vdReadForm():null;
@@ -3943,6 +3965,11 @@ async function saveVeh(id){
       try{await audit('تعديل مركبة','مصفحة '+ex.side+' | قبل: '+before+' | بعد: '+JSON.stringify({side:ex.side,plate:ex.plate,status:ex.status,branch:ex.branch}));}catch(e){}
     }
   }else{
+    /* منع التكرار: لا تُضاف مركبة لوحتها أو هيكلها أو تسلسليها موجود؛ والرقم الجانبي المكرر يحتاج تأكيدًا */
+    var _dup=await fleetVehExists(rec,null);
+    if(_dup){alert('⛔ هذه المركبة موجودة مسبقًا في الأسطول:\nالرقم الجانبي '+(_dup.side||'—')+' · اللوحة '+(_dup.plate||'—')+' · '+fleetBranchCanon(_dup.branch||'')+'\n\nلتغيير حالتها أو فرعها افتح بطاقتها واستخدم «تعديل» أو «نقل» بدل الإضافة.');return;}
+    if(rec.side){var _sd=(FLEET.vehicles||[]).find(function(x){return String(x.side||'').trim()===rec.side;});
+      if(_sd&&!confirm('⚠️ الرقم الجانبي '+rec.side+' مستخدم للمركبة ذات اللوحة '+(_sd.plate||'—')+' ('+fleetBranchCanon(_sd.branch||'')+').\nهل أنت متأكد أنها مركبة مختلفة وتريد إضافتها؟'))return;}
     ok=await fleetAdd('vehicles',rec);
     try{await audit('إضافة مركبة','مصفحة '+rec.side+' / '+rec.plate+' / '+rec.branch);}catch(e){}
   }
@@ -12405,7 +12432,12 @@ function vdImpRead(file){
         for(var i=0;i<Math.min(12,aoa.length);i++){var c=vdImpCols(aoa[i]||[]);var sc=Object.keys(c).length;if(c.plate!=null&&(!best||sc>best.sc))best={sc:sc,hi:i,cols:c,aoa:aoa,sheet:n};}
       });
       if(!best||best.sc<4){alert('تعذّر التعرّف على أعمدة الملف. يجب أن يحتوي على عمود «رقم اللوحة» على الأقل مع أعمدة الأسطول (الرقم الجانبي، الفرع، الحالة، التأمين…).');return;}
-      vdImpBuild(best,file.name);
+      /* (2026-12-06) المطابقة تتم مع أحدث قاعدة من النظام المركزي فقط: كان الرفع قبل اكتمال تحميل الأسطول
+         يعتبر مركبات موجودة «جديدة» فيضيفها مرة ثانية (13 مركبة مكررة في 2 و3 ديسمبر) */
+      (async function(){
+        if(cloudOn()){var okL=false;try{okL=await loadFleetCloud();}catch(e){okL=false;}
+          if(!okL||!FLEET_CLOUD){alert('تعذّر تحميل قاعدة الأسطول الحالية من النظام المركزي — لا يمكن مطابقة الملف بأمان الآن. أعد المحاولة بعد قليل.');return;}}
+        vdImpBuild(best,file.name);})();
     }catch(e){alert('تعذّر قراءة الملف: '+e.message);}
   };
   fr.readAsArrayBuffer(file);
@@ -12422,11 +12454,14 @@ function vdImpBuild(b,fname){
     var key=vdPlateKey(plate);if(seen[key])continue;seen[key]=1;o._key=key;rows.push(o);
   }
   var byPlate={};(FLEET.vehicles||[]).forEach(function(v){var k=vdPlateKey(v.plate);if(k&&!byPlate[k])byPlate[k]=v;});
+  /* مطابقة احتياطية برقم الهيكل ثم الرقم التسلسلي (عند الانفراد فقط) — مركبة واحدة لا تُضاف مرتين لاختلاف كتابة اللوحة */
+  var idKey=function(s){return String(s==null?'':s).replace(/\s+/g,'').toUpperCase();};
+  var byVin={},bySer={};(FLEET.vehicles||[]).forEach(function(v){var a=idKey(v.vin),b=idKey(v.serial);if(a.length>=8)byVin[a]=(byVin[a]===undefined)?v:null;if(b.length>=6)bySer[b]=(bySer[b]===undefined)?v:null;});
   var items=[],fresh=[],matched={};
   rows.forEach(function(o){
-    var v=byPlate[o._key];
+    var v=byPlate[o._key]||byVin[idKey(o.vin)]||bySer[idKey(o.serial)];
     if(!v){fresh.push(o);return;}
-    matched[o._key]=1;
+    matched[o._key]=1;matched[vdPlateKey(v.plate)]=1;
     var ch=[];
     Object.keys(VD_G).forEach(function(g){VD_G[g].forEach(function(k){
       if(c[k]==null)return;   /* العمود غير موجود في الملف */
@@ -12480,7 +12515,7 @@ async function vdImpApply(){
   if(go){go.disabled=true;go.style.opacity='.5';}
   var todo=I.items.map(function(it){return {it:it,ch:it.ch.filter(vdImpSel)};}).filter(function(x){return x.ch.length;});
   var adds=I.opt.add?I.fresh:[];
-  var total=todo.length+adds.length,done=0,fail=0,nFields=0;
+  var total=todo.length+adds.length,done=0,fail=0,nFields=0,skipped=0;
   var tick=function(){done++;if(pr)pr.textContent='جارٍ التطبيق… '+done+' / '+total+(fail?(' · تعذّر '+fail):'');};
   for(var i=0;i<todo.length;i++){
     var v=todo[i].it.v,o=todo[i].it.o,veh=false,docs=false;
@@ -12496,16 +12531,19 @@ async function vdImpApply(){
     var rec={side:o2.side,plate:o2.plate,regType:o2.regType,branch:o2.branch,owner:o2.owner,make:o2.make,model:o2.model,year:o2.year,serial:o2.serial,vin:o2.vin,status:o2.status||'صالحة',tracker:o2.tracker,trackerInstall:'',notes:''};
     VD_FIELDS.forEach(function(f){rec[f]=o2[f]||'';});
     var okA=true;
+    /* حارس أخير: لا تُضاف مركبة موجودة فعلًا في النظام المركزي (لوحة/هيكل/تسلسلي) */
+    var dupA=null;try{dupA=await fleetVehExists(rec,null);}catch(e){}
+    if(dupA){skipped++;tick();continue;}
     if(cloudOn()&&FLEET_CLOUD){try{var res=await cloudReq('POST','fleet_vehicles',vehToCloud(rec),'return=representation');if(Array.isArray(res)&&res[0])rec.id=res[0].id;}catch(e){okA=false;}}
     if(okA){FLEET.vehicles.push(rec);await vdSave(rec,true);}else fail++;
     tick();
   }
   try{persistFleet();}catch(e){}
-  try{await audit('تحديث الأسطول من ملف Excel',I.fname+' | '+nFields+' حقل على '+todo.length+' مركبة'+(adds.length?(' + '+adds.length+' مركبة جديدة'):'')+(fail?(' | تعذّر '+fail):'')+' | الحالة/الفرع: '+(I.opt.ops?'استُبدلت من الملف':'بقيت كما في النظام (الفارغ فقط مُلئ)'));}catch(e){}
+  try{await audit('تحديث الأسطول من ملف Excel',I.fname+' | '+nFields+' حقل على '+todo.length+' مركبة'+(adds.length?(' + '+(adds.length-skipped)+' مركبة جديدة'):'')+(skipped?(' | تُجوهلت '+skipped+' موجودة مسبقًا'):'')+(fail?(' | تعذّر '+fail):'')+' | الحالة/الفرع: '+(I.opt.ops?'استُبدلت من الملف':'بقيت كما في النظام (الفارغ فقط مُلئ)'));}catch(e){}
   vdImpClose();
   try{normalizeFleetBranches();}catch(e){}
   try{renderFleet();}catch(e){}
-  alert('✅ تم تحديث قاعدة الأسطول من الملف.\n\n• '+nFields+' حقل على '+todo.length+' مركبة'+(adds.length?('\n• أُضيفت '+adds.length+' مركبة جديدة'):'')+(fail?('\n⚠️ تعذّر حفظ '+fail+' سجل في النظام المركزي — أعد المحاولة'):''));
+  alert('✅ تم تحديث قاعدة الأسطول من الملف.\n\n• '+nFields+' حقل على '+todo.length+' مركبة'+(adds.length?('\n• أُضيفت '+(adds.length-skipped)+' مركبة جديدة'):'')+(skipped?('\n• لم تُضف '+skipped+' مركبة لأنها موجودة مسبقًا في النظام'):'')+(fail?('\n⚠️ تعذّر حفظ '+fail+' سجل في النظام المركزي — أعد المحاولة'):''));
 }
 
 /* ═══ داشبورد الأسطول (صفحة fleet-dashboard.html بهوية لوحة APSG) — تُغذّى من قاعدة الأسطول هنا ═══ */
