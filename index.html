@@ -7278,29 +7278,52 @@ function sqImportRows(aoa){
 /* تطبيق الاستيراد بأسلوب «الاستبدال الكامل»: ملف الاستيراد هو المصدر الوحيد للحقيقة —
    كل موظف غير موجود في الملف يُحذف (حذف منطقي مع تفريغ أسئلته)، بطلب صريح من المالك
    لأن أغلب المسجلين القدامى خارج الشركة. التأكيد يعرض الأعداد قبل أي تنفيذ. */
-function sqApplyImport(list,label,skipped){
+async function sqApplyImport(list,label,skipped){
   list=(list||[]).filter(function(x){return x&&(x.eid||x.name);});
   if(!list.length){alert('لم يُقرأ أي موظف من الملف.');return;}
   var prev=sqRowsArr().length;
   var withQ=list.filter(function(x){return (x.fields||[]).length;}).length;
-  if(!confirm('سيستورد الملف '+list.length+' موظفًا ('+withQ+' لديهم أسئلة)\nوسيحل محل كل البيانات الحالية ('+prev+' موظفًا):\nأي موظف غير موجود في الملف سيُحذف — بمن فيهم المضافون يدويًا من قبل.\n\nهل تريد المتابعة؟')){sqToast('أُلغي الاستيراد — لم يتغير شيء.');return;}
+  /* (2026-12-12) بعد حادثة 9 ديسمبر: ملف من 14 موظفًا مع «الاستبدال الكامل» مسح أسئلة 846 موظفًا.
+     الآن: الاختيار صريح بين «دمج» (إضافة وتحديث فقط، الافتراضي الآمن) و«استبدال كامل»،
+     والاستبدال الذي يحذف كثيرين يتطلب كتابة كلمة «استبدال»، وتُحفظ نسخة كاملة في النظام المركزي قبل التنفيذ. */
+  var inFile={};list.forEach(function(x){inFile[sqKeyOf(x.eid,x.name)]=1;});
+  var willDel=sqRowsArr().filter(function(r){return !inFile[sqKeyOf(r.eid,r.name)];}).length;
+  var replace=false;
+  if(willDel>0){
+    replace=confirm('الملف فيه '+list.length+' موظفًا ('+withQ+' لديهم أسئلة)، والنظام فيه الآن '+prev+' موظفًا.\n\n'
+      +'• «إلغاء» = دمج آمن: يضيف موظفي الملف ويحدّث أسئلتهم فقط، ولا يحذف أحدًا. (مُوصى به)\n'
+      +'• «موافق» = استبدال كامل: يحذف '+willDel+' موظفًا غير موجودين في الملف ويمسح أسئلتهم.\n\nهل تريد الاستبدال الكامل؟');
+    if(replace&&(willDel>=50||willDel>prev*0.2)){
+      var typed=prompt('⚠️ الاستبدال الكامل سيحذف '+willDel+' موظفًا من أصل '+prev+' ويمسح أسئلتهم.\nتُحفظ نسخة كاملة في النظام المركزي قبل التنفيذ.\n\nللتأكيد اكتب كلمة: استبدال');
+      if(String(typed||'').trim()!=='استبدال'){sqToast('أُلغي الاستبدال الكامل — لم يتغير شيء.');return;}
+    }
+  }
+  if(!replace&&!confirm('دمج '+list.length+' موظفًا مع البيانات الحالية ('+prev+' موظفًا) — بلا حذف.\nهل تريد المتابعة؟')){sqToast('أُلغي الاستيراد — لم يتغير شيء.');return;}
   var by=(window.SESSION&&SESSION.u)||'?',at=new Date().toISOString();
   var dirty={};
-  /* ١) حذف منطقي لكل النشطين حاليًا مع تفريغ الأسئلة (خصوصية + تصغير الحجم) */
-  Object.keys(SQ.map).forEach(function(k){var r=SQ.map[k];
-    if(r&&!r.deleted){r.deleted=true;r.fields=[];r.by=by;r.at=at;dirty[k]=1;}});
+  if(replace){
+    /* نسخة احتياطية كاملة في النظام المركزي (سجل منفصل لا تحمّله أي شاشة تلقائيًا) — الاستبدال لا يُنفَّذ إن فشلت */
+    if(cloudOn()){var snap=sqRowsArr().map(function(r){return {eid:r.eid,name:r.name,fields:r.fields||[]};});
+      try{await cloudUpsert('cc_events',{k:'sqsnap|'+at,kind:'sqsnap',city:'',center_id:String(snap.length),date:at.slice(0,10),data:JSON.stringify({by:by,at:at,file:label,rows:snap}),updated_by:by,updated_at:at,deleted:false},'k');}
+      catch(e){alert('⛔ تعذّر حفظ النسخة الاحتياطية في النظام المركزي — لم يُنفَّذ الاستبدال ولم يتغير شيء. أعد المحاولة.');return;}}
+    /* ١) حذف منطقي لكل النشطين حاليًا مع تفريغ الأسئلة (خصوصية + تصغير الحجم) */
+    Object.keys(SQ.map).forEach(function(k){var r=SQ.map[k];
+      if(r&&!r.deleted){r.deleted=true;r.fields=[];r.by=by;r.at=at;dirty[k]=1;}});
+  }
   /* ٢) تطبيق موظفي الملف */
   var added=0;
   list.forEach(function(x){
-    var key=sqKeyOf(x.eid,x.name);
-    SQ.map[key]={eid:x.eid,name:x.name,fields:x.fields||[],deleted:false,by:by,at:at};
+    var key=sqKeyOf(x.eid,x.name),old=SQ.map[key];
+    /* الدمج لا يمسح أسئلة موجودة بسطر فارغ في الملف */
+    var f=(x.fields||[]).length?x.fields:((!replace&&old&&!old.deleted)?(old.fields||[]):[]);
+    SQ.map[key]={eid:x.eid,name:x.name,fields:f,deleted:false,by:by,at:at};
     dirty[key]=1;added++;
   });
   SQ._nidx=null;SQ._nidxN=-1;                      /* إبطال فهرس الأسماء والمطابقة الذكية */
   sqLocalSave();
   sqBulkUpload(Object.keys(dirty));
-  try{audit('استيراد الأسئلة السرية ('+label+') — استبدال كامل',added+' في الملف / حُذف من ليس فيه (كان '+prev+')');}catch(e){}
-  sqToast('✅ استُبدلت البيانات: '+added+' موظفًا نشطًا الآن'+(skipped?(' · '+skipped+' سطرًا مُتخطّى'):''));
+  try{audit('استيراد الأسئلة السرية ('+label+') — '+(replace?'استبدال كامل':'دمج بلا حذف'),added+' في الملف'+(replace?(' / حُذف من ليس فيه '+willDel+' (كان '+prev+') — نسخة احتياطية sqsnap|'+at):(' / كان '+prev)));}catch(e){}
+  sqToast('✅ '+(replace?'استُبدلت البيانات':'دُمجت البيانات')+': '+sqRowsArr().length+' موظفًا نشطًا الآن'+(skipped?(' · '+skipped+' سطرًا مُتخطّى'):''));
   sqRenderPanel();
 }
 function sqToast(msg){var t=document.getElementById('sqToast');if(!t)return;t.textContent=msg;t.classList.add('show');clearTimeout(window._sqToastT);window._sqToastT=setTimeout(function(){t.classList.remove('show');},2600);}
@@ -7343,11 +7366,18 @@ async function sqBulkUpload(keys){
   if(!cloudOn())return;
   var rows=[];
   var src=Array.isArray(keys)&&keys.length?keys:Object.keys(SQ.map);
+  /* (2026-12-12) إزالة التكرار بالمفتاح k: سجلان محليان بنفس الرقم الوظيفي في دفعة واحدة كانا يُسقطان الدفعة كلها
+     في الخادم (Postgres 21000) — وهكذا لم يُرفع ملف الـ222 موظفًا في 9 ديسمبر. النشط يتقدّم على المحذوف. */
+  var byK={};
   src.forEach(function(k){var r=SQ.map[k];if(!r)return;
-    rows.push({k:'sq|'+(String(r.eid||'').trim()||('n_'+k)),kind:'sq',city:'',center_id:'',date:'',data:JSON.stringify({eid:r.eid,name:r.name,fields:r.fields,by:r.by,at:r.at}),updated_by:r.by||'',updated_at:r.at||'',deleted:!!r.deleted});});
+    var row={k:'sq|'+(String(r.eid||'').trim()||('n_'+k)),kind:'sq',city:'',center_id:'',date:'',data:JSON.stringify({eid:r.eid,name:r.name,fields:r.fields,by:r.by,at:r.at}),updated_by:r.by||'',updated_at:r.at||'',deleted:!!r.deleted};
+    var cur=byK[row.k];if(!cur||(cur.deleted&&!row.deleted))byK[row.k]=row;});
+  rows=Object.keys(byK).map(function(x){return byK[x];});
   for(var i=0;i<rows.length;i+=200){
     try{await cloudReq('POST','cc_events?on_conflict=k',rows.slice(i,i+200),'resolution=merge-duplicates,return=minimal');window.SQ_TABLE_OK=true;}
-    catch(e){window.SQ_TABLE_OK=false;sqToast('⚠️ تعذّرت المزامنة — البيانات محفوظة محليًا');return;}
+    catch(e){window.SQ_TABLE_OK=false;
+      alert('⚠️ تعذّر رفع الأسئلة السرية للنظام المركزي (رُفع '+i+' من '+rows.length+' سجلًا).\nالبيانات محفوظة على هذا الجهاز فقط — لا تغلق الصفحة، وأعد المحاولة من «↻ تحديث» أو تواصل مع الدعم الفني.');
+      try{audit('فشل رفع الأسئلة السرية',i+'/'+rows.length+' — '+((e&&e.message)||e));}catch(_e){}return;}
     if(i%600===0)sqToast('☁ مزامنة الأسئلة السرية… '+Math.min(i+200,rows.length)+'/'+rows.length);
   }
   sqToast('☁ اكتملت مزامنة الأسئلة السرية ('+rows.length+' سجلًا)');
@@ -9406,7 +9436,9 @@ function rcAtmById(id){id=String(id||'').trim();for(var i=0;i<ATMS.length;i++)if
    ملفات البنوك تستخدم كودًا مختصرًا (4915 · AP55) بينما رقم النظام الداخلي يبدأ ببادئة البنك
    وينتهي بالكود نفسه (SNB2004915 · SAB200AP55) — الحل: مطابقة تامة ← نهاية الرقم (الفريدة،
    وبمساعدة بنك المستند عند الالتباس) ← قاموس ربط محفوظ يتعلّم من تصحيح المستخدم مرة واحدة. */
-var RC_BANK_PREFIX={RHJ:'مصرف الراجحي',RJH:'مصرف الراجحي',SNB:'البنك الأهلي السعودي',RYI:'بنك الرياض',SAB:'البنك السعودي الأول',ANB:'البنك العربي الوطني',BDB:'بنك البلاد',INM:'مصرف الإنماء',SAI:'البنك السعودي للاستثمار'};
+/* (2026-12-12) أُضيفت بادئات أرقام الأجهزة الجديدة بعد تحديث 22 نوفمبر (RAJHI… · RIY… · ALINMA…) — كانت مجهولة
+   فتعطّل حارس البنك: بلاغ يدوي لبنك الرياض رُبط بجهاز الإنماء ALINMA5567 في بيشة بدل RIY2005567 في جازان */
+var RC_BANK_PREFIX={RHJ:'مصرف الراجحي',RJH:'مصرف الراجحي',RAJ:'مصرف الراجحي',SNB:'البنك الأهلي السعودي',RYI:'بنك الرياض',RIY:'بنك الرياض',SAB:'البنك السعودي الأول',ANB:'البنك العربي الوطني',BDB:'بنك البلاد',INM:'مصرف الإنماء',ALI:'مصرف الإنماء',SAI:'البنك السعودي للاستثمار',SIB:'البنك السعودي للاستثمار'};
 function rcBankOfId(id){return RC_BANK_PREFIX[String(id||'').slice(0,3).toUpperCase()]||'';}
 function rcBankPrefixesFor(bankName){
   bankName=String(bankName||'');if(!bankName)return [];
@@ -13883,6 +13915,11 @@ function mfWire(root){
     root.querySelector('#mfMAdd').onclick=function(){
       var id=String(ma.value||'').toUpperCase().trim();if(!id){alert('أدخل رقم الجهاز.');return;}
       var dv=mfDevIdx()[id];var nb=dv?normBranch(dv.c):((root.querySelector('#mfMBr')||{}).value||'');
+      /* حارس البنك: الجهاز المختار لبنك غير البنك المكتوب ⇒ غالبًا جهاز آخر بنفس آخر الأرقام */
+      var bkIn=(root.querySelector('#mfMBank').value||'').trim(),bkDev=dv?rcBankOfId(dv.id):'';
+      if(dv&&bkIn&&bkDev&&bkIn!==bkDev){
+        var sameTail=mfAtmSearch(id.replace(/^\D+/,'').slice(-4),40).list.map(function(x){return x.a||x;}).filter(function(a){return a&&a.id&&rcBankOfId(a.id)===bkIn;});
+        if(!confirm('⚠️ الجهاز '+dv.id+' تابع لـ«'+bkDev+'» ('+mfBrLabel(normBranch(dv.c))+')، بينما البنك المكتوب «'+bkIn+'».'+(sameTail.length?('\nجهاز «'+bkIn+'» بنفس الأرقام: '+sameTail.map(function(a){return a.id+' ('+mfBrLabel(normBranch(a.c))+')';}).join('، ')):'')+'\n\nهل أنت متأكد من الجهاز '+dv.id+'؟'))return;}
       MF.draft.push({sel:true,atm:id,raw:'',fdate:root.querySelector('#mfMDate').value,time:root.querySelector('#mfMTime').value,tDef:false,bank:root.querySelector('#mfMBank').value||'',nb:nb,
         desc:root.querySelector('#mfMDesc').value||'',notes:root.querySelector('#mfMNotes').value||'',src:'manual'});
       mfDraftAutoSel(MF.draft.length-1);ma.value='';root.querySelector('#mfMDesc').value='';root.querySelector('#mfMNotes').value='';root.querySelector('#mfMBank').value='';root.querySelector('#mfMBank')._touched=false;
