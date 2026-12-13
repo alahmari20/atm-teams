@@ -2607,7 +2607,7 @@ let clusterLayer=(typeof L.markerClusterGroup==='function')?L.markerClusterGroup
 map.addLayer(clusterLayer);
 let isAdmin=false;
 let SESSION=null;
-let ACCOUNTS=([{"u": "admin", "h": 2801363434, "c": "*", "r": "admin"}, {"u": "it", "h": 2586108027, "c": "*", "r": "it"}, {"u": "hr", "h": 1602683754, "c": "*", "r": "hr"}, {"u": "viewer", "h": 923431374, "c": "*", "r": "viewer"}, {"u": "monitor", "h": 1590130863, "c": "*", "r": "monitor"}, {"u": "recon", "h": 765321445, "c": "*", "r": "recon"}, {"u": "ops", "h": 706301372, "c": "*", "r": "ops"},{"u": "execoffice", "h": 78106027, "c": "*", "r": "ops"},{"u": "support", "h": 3318358367, "c": "*", "r": "support"},{"u": "centralops", "h": 208314463, "c": "*", "r": "opsedit"},{"u": "jeddah", "h": 3414672520, "c": "جدة", "r": "branch"}, {"u": "jazan", "h": 219705938, "c": "جازان", "r": "branch"}, {"u": "bisha", "h": 668675963, "c": "بيشة", "r": "branch"}, {"u": "abha", "h": 528011944, "c": "أبها", "r": "branch"}, {"u": "taif", "h": 1738806521, "c": "الطائف", "r": "branch"}, {"u": "dammam", "h": 2936234859, "c": "الدمام", "r": "branch"}, {"u": "najran", "h": 919575750, "c": "نجران", "r": "branch"}, {"u": "baha", "h": 2796991240, "c": "الباحة", "r": "branch"}, {"u": "riyadh", "h": 2320960545, "c": "الرياض", "r": "branch"}, {"u": "makkah", "h": 4278255812, "c": "مكة المكرمة", "r": "branch"}, {"u": "ccjeddah", "h": 924457068, "c": "جدة", "r": "cc"}, {"u": "ccmakkah", "h": 55720583, "c": "مكة المكرمة", "r": "cc"}, {"u": "cctaif", "h": 3406060475, "c": "الطائف", "r": "cc"}, {"u": "ccmadinah", "h": 637965440, "c": "المدينة المنورة", "r": "cc"}, {"u": "ccriyadh", "h": 4125530501, "c": "الرياض", "r": "cc"}, {"u": "ccdammam", "h": 238855016, "c": "الدمام", "r": "cc"}, {"u": "ccabha", "h": 2332508962, "c": "أبها", "r": "cc"}, {"u": "ccbisha", "h": 2169570832, "c": "بيشة", "r": "cc"}, {"u": "ccjazan", "h": 1720612726, "c": "جازان", "r": "cc"}, {"u": "ccnajran", "h": 2420557674, "c": "نجران", "r": "cc"}, {"u": "ccbaha", "h": 306527329, "c": "الباحة", "r": "cc"}, {"u": "ccmanager", "h": 749253778, "c": "*", "r": "ccmgr"}, {"u": "ecadmin", "h": 88856449, "c": "*", "r": "ecmgr"}, {"u": "ecworkshop", "h": 3609449198, "c": "*", "r": "ecws"}, {"u": "ecstore", "h": 39261759, "c": "*", "r": "ecstore"}, {"u": "ectechmakkah", "h": 2304774111, "c": "مكة المكرمة", "r": "ectech"}, {"u": "ectechtaif", "h": 2756499198, "c": "الطائف", "r": "ectech"}, {"u": "ectechjeddah", "h": 3619853773, "c": "جدة", "r": "ectech"}, {"u": "ectechjazan", "h": 446165933, "c": "جازان", "r": "ectech"}, {"u": "ectechbisha", "h": 475304347, "c": "بيشة", "r": "ectech"}, {"u": "ectechabha", "h": 1654860339, "c": "أبها", "r": "ectech"}, {"u": "ectechdammam", "h": 16480989, "c": "الدمام", "r": "ectech"}, {"u": "ectechnajran", "h": 4070266989, "c": "نجران", "r": "ectech"}, {"u": "ectechbaha", "h": 2108928009, "c": "الباحة", "r": "ectech"}, {"u": "ectechriyadh", "h": 3390869515, "c": "الرياض", "r": "ectech"}, {"u": "ectechmadinah", "h": 2998976501, "c": "المدينة المنورة", "r": "ectech"}, {"u": "eclockmakkah", "h": 244397290, "c": "مكة المكرمة", "r": "eclocktech"}, {"u": "eclocktaif", "h": 2721697243, "c": "الطائف", "r": "eclocktech"}, {"u": "eclockjeddah", "h": 735079707, "c": "جدة", "r": "eclocktech"}, {"u": "eclockjazan", "h": 2485098122, "c": "جازان", "r": "eclocktech"}, {"u": "eclockbisha", "h": 3119603030, "c": "بيشة", "r": "eclocktech"}, {"u": "eclockabha", "h": 2795924950, "c": "أبها", "r": "eclocktech"}, {"u": "eclockdammam", "h": 1824073592, "c": "الدمام", "r": "eclocktech"}, {"u": "eclocknajran", "h": 3912696973, "c": "نجران", "r": "eclocktech"}, {"u": "eclockbaha", "h": 1855470243, "c": "الباحة", "r": "eclocktech"}, {"u": "eclockriyadh", "h": 373973602, "c": "الرياض", "r": "eclocktech"}, {"u": "eclockmadinah", "h": 1524794841, "c": "المدينة المنورة", "r": "eclocktech"}]);
+let ACCOUNTS=([{"u": "admin", "h": 2801363434, "c": "*", "r": "admin"}, {"u": "it", "h": 2586108027, "c": "*", "r": "it"}, {"u": "hr", "h": 1602683754, "c": "*", "r": "hr"}, {"u": "viewer", "h": 923431374, "c": "*", "r": "viewer"}, {"u": "monitor", "h": 3281085113, "c": "*", "r": "monitor"}, {"u": "recon", "h": 765321445, "c": "*", "r": "recon"}, {"u": "ops", "h": 706301372, "c": "*", "r": "ops"},{"u": "execoffice", "h": 78106027, "c": "*", "r": "ops"},{"u": "support", "h": 3318358367, "c": "*", "r": "support"},{"u": "centralops", "h": 208314463, "c": "*", "r": "opsedit"},{"u": "jeddah", "h": 3414672520, "c": "جدة", "r": "branch"}, {"u": "jazan", "h": 219705938, "c": "جازان", "r": "branch"}, {"u": "bisha", "h": 668675963, "c": "بيشة", "r": "branch"}, {"u": "abha", "h": 528011944, "c": "أبها", "r": "branch"}, {"u": "taif", "h": 1738806521, "c": "الطائف", "r": "branch"}, {"u": "dammam", "h": 2936234859, "c": "الدمام", "r": "branch"}, {"u": "najran", "h": 919575750, "c": "نجران", "r": "branch"}, {"u": "baha", "h": 2796991240, "c": "الباحة", "r": "branch"}, {"u": "riyadh", "h": 2320960545, "c": "الرياض", "r": "branch"}, {"u": "makkah", "h": 4278255812, "c": "مكة المكرمة", "r": "branch"}, {"u": "ccjeddah", "h": 924457068, "c": "جدة", "r": "cc"}, {"u": "ccmakkah", "h": 55720583, "c": "مكة المكرمة", "r": "cc"}, {"u": "cctaif", "h": 3406060475, "c": "الطائف", "r": "cc"}, {"u": "ccmadinah", "h": 637965440, "c": "المدينة المنورة", "r": "cc"}, {"u": "ccriyadh", "h": 4125530501, "c": "الرياض", "r": "cc"}, {"u": "ccdammam", "h": 238855016, "c": "الدمام", "r": "cc"}, {"u": "ccabha", "h": 2332508962, "c": "أبها", "r": "cc"}, {"u": "ccbisha", "h": 2169570832, "c": "بيشة", "r": "cc"}, {"u": "ccjazan", "h": 1720612726, "c": "جازان", "r": "cc"}, {"u": "ccnajran", "h": 2420557674, "c": "نجران", "r": "cc"}, {"u": "ccbaha", "h": 306527329, "c": "الباحة", "r": "cc"}, {"u": "ccmanager", "h": 749253778, "c": "*", "r": "ccmgr"}, {"u": "ecadmin", "h": 88856449, "c": "*", "r": "ecmgr"}, {"u": "ecworkshop", "h": 3609449198, "c": "*", "r": "ecws"}, {"u": "ecstore", "h": 39261759, "c": "*", "r": "ecstore"}, {"u": "ectechmakkah", "h": 2304774111, "c": "مكة المكرمة", "r": "ectech"}, {"u": "ectechtaif", "h": 2756499198, "c": "الطائف", "r": "ectech"}, {"u": "ectechjeddah", "h": 3619853773, "c": "جدة", "r": "ectech"}, {"u": "ectechjazan", "h": 446165933, "c": "جازان", "r": "ectech"}, {"u": "ectechbisha", "h": 475304347, "c": "بيشة", "r": "ectech"}, {"u": "ectechabha", "h": 1654860339, "c": "أبها", "r": "ectech"}, {"u": "ectechdammam", "h": 16480989, "c": "الدمام", "r": "ectech"}, {"u": "ectechnajran", "h": 4070266989, "c": "نجران", "r": "ectech"}, {"u": "ectechbaha", "h": 2108928009, "c": "الباحة", "r": "ectech"}, {"u": "ectechriyadh", "h": 3390869515, "c": "الرياض", "r": "ectech"}, {"u": "ectechmadinah", "h": 2998976501, "c": "المدينة المنورة", "r": "ectech"}, {"u": "eclockmakkah", "h": 244397290, "c": "مكة المكرمة", "r": "eclocktech"}, {"u": "eclocktaif", "h": 2721697243, "c": "الطائف", "r": "eclocktech"}, {"u": "eclockjeddah", "h": 735079707, "c": "جدة", "r": "eclocktech"}, {"u": "eclockjazan", "h": 2485098122, "c": "جازان", "r": "eclocktech"}, {"u": "eclockbisha", "h": 3119603030, "c": "بيشة", "r": "eclocktech"}, {"u": "eclockabha", "h": 2795924950, "c": "أبها", "r": "eclocktech"}, {"u": "eclockdammam", "h": 1824073592, "c": "الدمام", "r": "eclocktech"}, {"u": "eclocknajran", "h": 3912696973, "c": "نجران", "r": "eclocktech"}, {"u": "eclockbaha", "h": 1855470243, "c": "الباحة", "r": "eclocktech"}, {"u": "eclockriyadh", "h": 373973602, "c": "الرياض", "r": "eclocktech"}, {"u": "eclockmadinah", "h": 1524794841, "c": "المدينة المنورة", "r": "eclocktech"}]);
 // نسخة ثابتة من البذرة (المرجع النهائي للدور والمدينة — لا تتأثر بالكاش أو السحابة)
 const SEED_ACCOUNTS=JSON.parse(JSON.stringify(ACCOUNTS));
 const SEED_MAP={};SEED_ACCOUNTS.forEach(function(a){SEED_MAP[a.u.toLowerCase()]={r:a.r,c:a.c};});
@@ -4793,7 +4793,7 @@ async function doLogin(){const u=document.getElementById('loginUser').value,p=do
   if(!acc){document.getElementById('loginErr').textContent='اسم المستخدم أو كلمة المرور غير صحيحة';return;}
   /* بوابة الترخيص: القفل يشمل جميع الحسابات بما فيها المشرف العام؛ غياب الترخيص = وضع سماح. التجديد يتم من شاشة القفل برمز جديد. */
   if(typeof licGateInfo==='function'){var _g=licGateInfo();if(_g&&_g.blocked){if(typeof licApplyLockScreen==='function')licApplyLockScreen(_g);document.getElementById('loginErr').innerHTML='⛔ انتهى ترخيص تشغيل المنصة — لتجديد الترخيص يرجى التواصل مع المطور.';return;}}
-  try{localStorage.setItem('session_v1',JSON.stringify({u:acc.u}));}catch(e){}
+  sessRevStore(acc.u);
   document.getElementById('loginErr').textContent='';applySession(acc);
   /* الوضع الصارم: بيانات الإقلاع حُمّلت قبل الدخول بلا هوية (فارغة) ⇒ إعادة تحميل الصفحة بالجلسة الجديدة */
   if(_strict&&!window._m360BootAuthed){m360Reload();return;}
@@ -4815,7 +4815,36 @@ document.getElementById('adminBtn').onclick=()=>{ // now: logout
   if(confirm('تسجيل الخروج؟')){try{localStorage.removeItem('session_v1');}catch(e){}location.reload();}
 };
 function restoreSession(){try{const s=JSON.parse(localStorage.getItem('session_v1')||'null');
-  if(s&&s.u){enforceSeedRoles();const acc=ACCOUNTS.find(a=>a.u===s.u);if(acc){var sd=SEED_MAP[acc.u.toLowerCase()];if(sd){acc.r=sd.r;acc.c=sd.c;}applySession(acc);return true;}}}catch(e){}return false;}
+  if(s&&s.u){enforceSeedRoles();const acc=ACCOUNTS.find(a=>a.u===s.u);if(acc){var sd=SEED_MAP[acc.u.toLowerCase()];if(sd){acc.r=sd.r;acc.c=sd.c;}applySession(acc);setTimeout(sessRevCheck,2500);return true;}}}catch(e){}return false;}
+/* (2026-12-13) خروج كل الأجهزة عند تغيير كلمة المرور / إيقاف الحساب / حذفه / تغيير صلاحيته:
+   المشرف/IT يكتب «رقم إصدار» جديد للحساب في cc_events (k=acctrev|<user>، بتاريخ ثابت 2000-01-01 كي لا تجلبه مزامنة مراكز النقد)،
+   وكل جهاز يحفظ عند الدخول الإصدار الذي دخل عليه (session_v1.rev) ويقارنه كل دقيقة وعند العودة للتبويب.
+   اختلاف الإصدار ⇒ حذف الجلسة وطلب الدخول من جديد بكلمة المرور الجديدة. الجلسات القديمة (بلا rev) تخرج عند أول تغيير. */
+function sessRevKey(u){return 'acctrev|'+String(u||'').trim().toLowerCase();}
+async function sessRevGet(u){var r=await cloudSelect('cc_events','select=data,deleted&k=eq.'+encodeURIComponent(sessRevKey(u)));
+  var row=Array.isArray(r)?r[0]:null;if(!row||row.deleted)return '';try{return String((JSON.parse(row.data||'{}')||{}).rev||'');}catch(e){return '';}}
+async function sessRevBump(u,why){if(!u||!cloudOn())return '';var by=(window.SESSION&&SESSION.u)||'',at=new Date().toISOString();
+  var rev=Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+  try{await cloudUpsert('cc_events',{k:sessRevKey(u),kind:'acctrev',city:'',center_id:String(u).trim().toLowerCase(),date:'2000-01-01',data:JSON.stringify({rev:rev,why:why||'',by:by,at:at}),updated_by:by,updated_at:at,deleted:false},'k');}
+  catch(e){console.warn('[acctrev]',e);return '';}
+  /* تغيير كلمة مرور الحساب نفسه من جهازه: يبقى هذا الجهاز داخلًا وتخرج بقية الأجهزة */
+  try{var s=JSON.parse(localStorage.getItem('session_v1')||'null');if(s&&s.u&&String(s.u).toLowerCase()===String(u).trim().toLowerCase()){s.rev=rev;localStorage.setItem('session_v1',JSON.stringify(s));}}catch(e){}
+  return rev;}
+function sessRevStore(u){try{localStorage.setItem('session_v1',JSON.stringify({u:u,rev:'?'}));}catch(e){}
+  if(!cloudOn())return;sessRevGet(u).then(function(rev){try{var s=JSON.parse(localStorage.getItem('session_v1')||'null');if(s&&s.u===u&&s.rev==='?'){s.rev=rev;localStorage.setItem('session_v1',JSON.stringify(s));}}catch(e){}}).catch(function(){});}
+var _sessRevBusy=false;
+async function sessRevCheck(){if(_sessRevBusy||!window.SESSION||!cloudOn()||document.hidden)return;_sessRevBusy=true;
+  try{var s=JSON.parse(localStorage.getItem('session_v1')||'null');if(!s||!s.u)return;
+    var cur=await sessRevGet(s.u);
+    if(s.rev==='?'){s.rev=cur;localStorage.setItem('session_v1',JSON.stringify(s));return;} /* لم يُقرأ الإصدار وقت الدخول (انقطاع) */
+    var mine=(s.rev===undefined||s.rev===null)?null:String(s.rev);
+    if(cur&&cur!==mine){try{localStorage.removeItem('session_v1');}catch(e){}
+      try{if(typeof m360AuthSignOut==='function')await m360AuthSignOut();}catch(e){}
+      try{alert('🔒 غيّر المشرف كلمة مرور هذا الحساب أو صلاحيته — سجّل الدخول من جديد.');}catch(e){}
+      location.reload();}
+  }catch(e){}finally{_sessRevBusy=false;}}
+setInterval(sessRevCheck,60000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)sessRevCheck();});
 try{wireHome();}catch(e){}
 try{wireFleet();}catch(e){}
 
@@ -4864,7 +4893,7 @@ function umLoad(u){var _t=ACCOUNTS.find(x=>x.u===u);
 async function umCloudUpsert(rec){if(!cloudOn())return {ok:true,permsSynced:true,local:true};
   try{await cloudUpsert('accounts',{u:rec.u,h:rec.h,c:rec.c,r:rec.r,active:(rec.active!==false),perms:JSON.stringify(rec.perms||{}),deleted:false},'u');return {ok:true,permsSynced:true};}
   catch(e){try{await cloudUpsert('accounts',{u:rec.u,h:rec.h,c:rec.c,r:rec.r,deleted:false},'u');return {ok:true,permsSynced:false};}catch(e2){console.warn(e2);return {ok:false,permsSynced:false};}}}
-async function umCloudDelete(u){if(cloudOn()){try{await cloudUpsert('accounts',{u,h:0,c:'',r:'',deleted:true},'u');}catch(e){console.warn(e);}}}
+async function umCloudDelete(u){if(cloudOn()){try{await cloudUpsert('accounts',{u,h:0,c:'',r:'',deleted:true},'u');}catch(e){console.warn(e);}try{await sessRevBump(u,'حذف الحساب');}catch(e){}}}
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='umSelect')umLoad(e.target.value);});
 function bindUM(){
   const S=id=>document.getElementById(id);
@@ -4899,8 +4928,13 @@ function bindUM(){
     var _authMsg='';try{if(typeof m360AuthAdminSync==='function')_authMsg=await m360AuthAdminSync(rec,pass);}catch(e){}
     // ربط مستخدم مركز النقد بمركزه (يُخزَّن في cc_events ويُزامَن مركزيًا)
     if(role==='cc'&&_ccSel&&_ccSel.value&&typeof ccLinkUser==='function'){try{await ccLinkUser(u,_ccSel.value);}catch(e){}}
+    /* (2026-12-13) كلمة مرور جديدة / إيقاف / تغيير الصلاحية أو المدينة ⇒ خروج كل الأجهزة الداخلة بهذا الحساب خلال دقيقة */
+    var _revMsg='';
+    if(old&&(pass||(old.active!==false&&rec.active===false)||old.r!==rec.r||String(old.c||'')!==String(rec.c||''))){
+      var _rv=await sessRevBump(u,pass?'تغيير كلمة المرور':(rec.active===false?'إيقاف الحساب':'تغيير الصلاحية'));
+      _revMsg=_rv?' — 🔒 ستخرج كل الأجهزة الداخلة بهذا الحساب خلال دقيقة':(cloudOn()?' — ⚠️ تعذّر إخراج الأجهزة الأخرى':'');}
     fillUserMgmt();umCurrent=u;S('umSelect').value=u;S('umPass').value='';
-    S('umNote').textContent='✅ حُفظ '+u+(pass?' (كلمة مرور محدّثة)':'')+(cloudOn()?' ومُزامَن':'')+_authMsg;try{if(typeof m360AuthUMStatus==='function')m360AuthUMStatus();}catch(e){}};
+    S('umNote').textContent='✅ حُفظ '+u+(pass?' (كلمة مرور محدّثة)':'')+(cloudOn()?' ومُزامَن':'')+_authMsg+_revMsg;try{if(typeof m360AuthUMStatus==='function')m360AuthUMStatus();}catch(e){}};
   S('umDelete').onclick=async()=>{
     const u=umCurrent||S('umUser').value.trim();const a=ACCOUNTS.find(x=>x.u===u);
     if(!a){S('umNote').textContent='اختر مستخدمًا للحذف.';return;}
@@ -4986,7 +5020,7 @@ async function itChangeOwnPassword(){
   if(nw.length<6){note.textContent='كلمة المرور يجب ألا تقل عن 6 أحرف.';return;}
   if(nw!==nw2){note.textContent='تأكيد كلمة المرور لا يطابق.';return;}
   if(await verifyPassword(me,nw)){note.textContent='كلمة المرور الجديدة مطابقة للحالية.';return;}
-  me.h=djb2(nw);var _s2=newSalt();var _p2=await hashPassword(nw,_s2);if(_p2){me.ph=_p2;me.salt=_s2;}persistAccounts();await umCloudUpsert(me);await audit('تغيير كلمة المرور الشخصية (IT)',SESSION.u);
+  me.h=djb2(nw);var _s2=newSalt();var _p2=await hashPassword(nw,_s2);if(_p2){me.ph=_p2;me.salt=_s2;}persistAccounts();await umCloudUpsert(me);await audit('تغيير كلمة المرور الشخصية (IT)',SESSION.u);try{await sessRevBump(SESSION.u,'تغيير كلمة المرور الشخصية');}catch(e){}
   document.getElementById('itPwCur').value='';document.getElementById('itPwNew').value='';document.getElementById('itPwNew2').value='';
   var _spMsg='';try{if(typeof m360AuthActive==='function'&&m360AuthActive()){var _sp=await m360AuthSetPassword(nw);_spMsg=_sp.ok?' — 🔐 وفي المصادقة المركزية':' — ⚠️ لم تُحدَّث في المصادقة المركزية';}}catch(e){}
   note.textContent='✅ تم تغيير كلمة المرور بنجاح'+(cloudOn()?' ومُزامَنتها':'')+_spMsg;
@@ -7304,7 +7338,7 @@ async function sqApplyImport(list,label,skipped){
   if(replace){
     /* نسخة احتياطية كاملة في النظام المركزي (سجل منفصل لا تحمّله أي شاشة تلقائيًا) — الاستبدال لا يُنفَّذ إن فشلت */
     if(cloudOn()){var snap=sqRowsArr().map(function(r){return {eid:r.eid,name:r.name,fields:r.fields||[]};});
-      try{await cloudUpsert('cc_events',{k:'sqsnap|'+at,kind:'sqsnap',city:'',center_id:String(snap.length),date:at.slice(0,10),data:JSON.stringify({by:by,at:at,file:label,rows:snap}),updated_by:by,updated_at:at,deleted:false},'k');}
+      try{await cloudUpsert('cc_events',{k:'sqsnap|'+at,kind:'sqsnap',city:'',center_id:String(snap.length),date:'2000-01-01',data:JSON.stringify({by:by,at:at,file:label,rows:snap}),updated_by:by,updated_at:at,deleted:false},'k');}
       catch(e){alert('⛔ تعذّر حفظ النسخة الاحتياطية في النظام المركزي — لم يُنفَّذ الاستبدال ولم يتغير شيء. أعد المحاولة.');return;}}
     /* ١) حذف منطقي لكل النشطين حاليًا مع تفريغ الأسئلة (خصوصية + تصغير الحجم) */
     Object.keys(SQ.map).forEach(function(k){var r=SQ.map[k];
