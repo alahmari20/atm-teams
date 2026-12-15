@@ -19211,5 +19211,48 @@ M.dash={reload:function(){return load(true);},setPeriod:setPeriod,setBranch:setB
 })();
 
 </script>
+<script id="m360-notice">
+/* ============================================================
+   مسار 360 — شريط إشعار «تحديث الواجهة» (للواجهة الحالية)
+   ------------------------------------------------------------
+   • شريط صغير ثابت أسفل الشاشة يعلن قرب ظهور الواجهة الجديدة.
+   • يظهر في الواجهة الحالية فقط (من يجرّب الواجهة الجديدة لا يحتاجه).
+   • زر ✕ يخفيه في هذا المتصفح (يُحفظ محليًا). لا يقرأ ولا يكتب أي بيانات.
+   • لإيقافه نهائيًا: احذف m360-notice.js من JS_FILES في build-v2.sh وأعد البناء.
+   • المصدر: ui-v2/m360-notice.js — يُحقن في index.html بسكربت البناء.
+   ============================================================ */
+(function(){
+'use strict';
+if(document.documentElement.getAttribute('data-ui')==='v2')return;
+var KEY='m360_notice_ui2';
+try{if(localStorage.getItem(KEY)==='1')return;}catch(e){}
+function en(){try{return typeof m360GetLang==='function'&&m360GetLang()==='en';}catch(e){return false;}}
+function show(){
+  if(document.getElementById('m360Notice'))return;
+  var E=en();
+  var b=document.createElement('div');b.id='m360Notice';b.setAttribute('role','status');
+  b.setAttribute('dir',E?'ltr':'rtl');
+  /* شاشة واسعة: شريط عائم أسفل الوسط · شاشة ضيقة (الجوال): شريط بعرض الشاشة في الأسفل */
+  var narrow=window.innerWidth<700;
+  b.style.cssText='position:fixed;z-index:99998;display:flex;align-items:center;justify-content:space-between;gap:10px;box-sizing:border-box;'+
+    'background:#0f2a3a;color:#e8eef3;border:1px solid #2dd4bf;font:600 13px/1.6 Tajawal,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.45);'+
+    (narrow?'left:0;right:0;bottom:0;border-width:1px 0 0;border-radius:0;padding:8px 12px;font-size:12.5px'
+           :'bottom:14px;left:50%;transform:translateX(-50%);width:min(980px,calc(100% - 24px));border-radius:14px;padding:9px 12px 9px 16px');
+  var t=document.createElement('span');
+  t.textContent=E?'📢 The Masar 360 interface is being updated — the new look will appear soon. Your account, permissions and data stay the same. Questions: Mr. Ahmed Bin Talib · Mr. Abdullah Alahmari'
+    :'📢 يتم تحديث واجهة منصة مسار 360 وستظهر الواجهة الجديدة قريبًا — حسابك وصلاحياتك وبياناتك كما هي. للاستفسار: أ. أحمد بن طالب · أ. عبدالله الأحمري';
+  var x=document.createElement('button');x.type='button';x.textContent='✕';x.setAttribute('aria-label',E?'Close':'إغلاق');x.title=E?'Close':'إغلاق';
+  x.style.cssText='flex:0 0 auto;width:28px;height:28px;border-radius:8px;border:1px solid #2a4a60;background:transparent;color:#c3d2dc;font-size:14px;line-height:1;cursor:pointer;padding:0';
+  /* مساحة أسفل الصفحة بارتفاع الشريط حتى لا يغطي آخر محتواها (مثل خانة كلمة المرور على الجوال) */
+  var pad0=document.body.style.paddingBottom;
+  x.onclick=function(){try{localStorage.setItem(KEY,'1');}catch(e){}b.remove();document.body.style.paddingBottom=pad0;};
+  b.appendChild(t);b.appendChild(x);
+  document.body.appendChild(b);
+  try{document.body.style.paddingBottom=(b.offsetHeight+(narrow?8:28))+'px';}catch(e){}
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(show,800);});else setTimeout(show,800);
+})();
+
+</script>
 <!-- M360V2:BODY:END -->
 </body></html>
