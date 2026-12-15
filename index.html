@@ -18169,19 +18169,40 @@ function activeKey(){
 }
 
 /* عناصر القائمة = ما يظهر فعلًا لهذا المستخدم في الرئيسية الحالية (نفس قواعد الأدوار) */
+/* هل يفتح هذا القسم لهذا الحساب؟ نسخة مطابقة لحرّاس الصلاحيات في النظام نفسه
+   (openSection / ccShow / rcShow / mfOpen / ecCanView / empShow / execShow / dashBtn).
+   القائمة الجديدة لا تعرض قسمًا سيرفضه النظام عند فتحه؛ الصلاحيات نفسها لا تتغير. */
+function navOk(k){
+  try{
+    var r=role();
+    /* زر الداشبورد في الرئيسية يفحص صلاحية «dash» للمشرف ودور العرض فقط، وغيرهما يفتحه مباشرة (كما في النظام) */
+    if(k==='dash'){var adm=false;try{adm=(typeof isAdmin!=='undefined'&&!!isAdmin);}catch(e){}return (adm||window.isViewer)?hp('dash'):true;}
+    if(k==='exec')return hp('exec');
+    if(k==='emp')return hp('emp');
+    if(k==='cc')return r==='cc'||r==='ccmgr'||hp('cc');
+    if(k==='recon')return r==='recon'||hp('recon');
+    if(k==='ec')return (typeof ecCanView==='function')?!!ecCanView():hp('ec');
+    if(k==='mf'){var md=(typeof mfDefaultMode==='function')?mfDefaultMode():'sup';var pk={sup:'mf',branch:'mfbr',mon:'mfmon',dash:'dash'}[md];return pk?hp(pk):true;}
+    if(k==='atm')return hp('atm');
+    if(k==='fleet')return hp('fleet');
+    if(k==='mon')return hp(r==='branch'?'monbr':'mon');
+  }catch(e){}
+  return true;
+}
 function navModel(){
   var items=[{k:'home',g:'ov',ic:'home',lbl:'الرئيسية'}];
   var dr=document.querySelector('#homeOverlay .home-dash-row');
   if(vis(dr)){
     var eb=$('homeExecBtn'),db=$('homeDashBtn');
     /* «الداشبورد الرئيسي الموحّد» الحالي نفسه، بمسمّى النموذج المعتمد وشكله */
-    if(vis(db))items.push({k:'dash',g:'ov',ic:'grid',lbl:'لوحة الإدارة التنفيذية'});
-    if(vis(eb))items.push({k:'exec',g:'ov',ic:'screen',lbl:clean(eb.textContent)});
+    if(vis(db)&&navOk('dash'))items.push({k:'dash',g:'ov',ic:'grid',lbl:'لوحة الإدارة التنفيذية'});
+    if(vis(eb)&&navOk('exec'))items.push({k:'exec',g:'ov',ic:'screen',lbl:clean(eb.textContent)});
   }
   var cards=document.querySelectorAll('#homeOverlay .home-card[data-sec]');
   for(var i=0;i<cards.length;i++){
     var c=cards[i];if(!vis(c))continue;
     var k=c.getAttribute('data-sec'),d=SEC[k]||{ic:'grid',g:'ops'};
+    if(!navOk(k))continue;
     var h2=c.querySelector('h2'),en=c.querySelector('.home-en'),p=c.querySelector('p');
     var enT='';try{enT=(en&&en.firstChild&&en.firstChild.nodeType===3)?en.firstChild.nodeValue:'';}catch(e){}
     items.push({k:k,g:d.g,ic:d.ic,lbl:clean(h2?h2.textContent:k),en:clean(enT),desc:clean(p?p.textContent:''),card:true});
@@ -18719,6 +18740,8 @@ function start(){
   window.addEventListener('resize',function(){if(!isMobile())closeDrawer();});
   /* تحديث دوري خفيف: فقط والرئيسية ظاهرة والتبويب مرئي وبعد انقضاء مدة الصلاحية */
   setInterval(function(){try{if(!document.hidden&&activeKey()==='home'&&kTime&&(Date.now()-kTime)>=TTL)loadKpis(false);}catch(e){}},60000);
+  /* الصلاحيات تصل من السحابة بعد الدخول بلحظات: يُعاد بناء القائمة إن تغيّر ما يحق للمستخدم فتحه (حساب محلي خفيف، بلا قراءات) */
+  setInterval(function(){try{if(document.hidden||!bodyHas('authed')||!sess())return;var n=navModel(),s=role()+'#'+n.map(function(x){return x.k+':'+x.lbl;}).join('|');if(s!==navSig)queue();}catch(e){}},4000);
   queue();
 }
 window.M360V2={sync:sync,go:go,refresh:function(){return loadKpis(true);},
