@@ -2412,6 +2412,7 @@ html[data-ui="v2"] .m2-airules{list-style:none;margin:0;padding:0;display:flex;f
 html[data-ui="v2"] .m2-airules li{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.6;color:var(--m2-ink2)}
 html[data-ui="v2"] .m2-airules .m2-ic{flex:0 0 auto;margin-top:3px;color:#5eead4}
 @media (max-width:1000px){html[data-ui="v2"] .m2-aig{grid-template-columns:1fr}html[data-ui="v2"] .m2-aichat{height:auto;min-height:60vh}html[data-ui="v2"] .m2-msg{max-width:100%}}
+html[data-ui="v2"] .m2-src .m2-aigo{margin-inline-start:auto;height:30px;font-size:12px;padding:0 12px}
 
 </style>
 <!-- M360V2:HEAD:END -->
@@ -19560,6 +19561,461 @@ M.addPage({
   close:function(){S.open=false;clearInterval(S.timer);clearInterval(S.warm);S.timer=0;}
 });
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&S.open)load(false);});
+})();
+
+</script>
+<script id="m360v2-ai">
+/* ============================================================
+   مسار 360 — الواجهة الجديدة: «مساعد مسار» (مساعد داخلي بمصفوفة أسئلة)
+   • يعمل داخل الصفحة بالكامل: لا نموذج ذكاء اصطناعي خارجي، لا مفاتيح، لا تكلفة،
+     ولا يخرج أي بيان من النظام.
+   • يفهم السؤال بالكلمات المفتاحية (الموضوع + الفرع + البنك + الفترة + رقم الجهاز)،
+     ويحسب الإجابة من بيانات النظام نفسها وبنفس قواعد الأقسام (المهلة، «صالحة»، التنفيذ…).
+   • الصلاحيات: يستخدم البيانات المتاحة للمستخدم فقط، وحساب الفرع يرى فرعه فقط.
+     ما خارج صلاحية المستخدم يُرفض بوضوح.
+   • للقراءة فقط: لا يكتب شيئًا في قاعدة البيانات. المحادثة في ذاكرة الصفحة وتُمسح بالخروج.
+   • مصفوفة الأسئلة (9): الأعطال القائمة · أعطال فترة · جهاز محدد · الأجهزة المتكررة ·
+     التغذية · الفرق الميدانية · الأسطول · وثائق المركبات · الصرافات.
+   (نسخة Claude السابقة محفوظة في ai\m360v2-ai-claude-version.js ولا تُبنى.)
+   ============================================================ */
+(function(){
+'use strict';
+if(document.documentElement.getAttribute('data-ui')!=='v2')return;
+var M=window.M360V2;
+if(!M||!M.addPage||!M._)return;
+var T=M._,esc=T.esc,t=T.t,ic=T.ic,num=T.num;
+
+T.addWords({
+  'مساعد مسار':'Massar assistant','الذكاء':'Intelligence','داخلي':'In-house',
+  'اسأل عن الأعطال والتغذية والفرق والأسطول — الإجابة تُحسب داخل النظام من بياناته وضمن صلاحياتك.':'Ask about faults, replenishment, teams and fleet — answers are computed inside the system from its own data, within your permissions.',
+  'محادثة جديدة':'New chat','اكتب سؤالك…':'Type your question…','إرسال':'Send','جارٍ التحليل':'Analysing',
+  'أسئلة مقترحة':'Suggested questions','المصادر':'Sources','ضوابط المساعد':'Assistant safeguards',
+  'يعمل داخل النظام بالكامل — لا يُرسل أي بيان خارجه':'Runs entirely inside the system — no data leaves it',
+  'يقرأ البيانات ضمن صلاحياتك فقط':'Reads data within your permissions only',
+  'للقراءة فقط: لا يضيف ولا يعدّل ولا يحذف':'Read-only: never adds, edits or deletes',
+  'يحسب الأرقام بنفس قواعد الأقسام':'Computes figures with the same rules as the sections',
+  'يجيب عن الأسئلة المدعومة، ويقترح البدائل إن لم يفهم':'Answers supported questions and suggests alternatives when unsure',
+  'المحادثة لا تُحفظ وتُمسح عند تسجيل الخروج':'Chats are not stored and are cleared at sign-out',
+  'ما الذي أستطيع سؤاله؟':'What can I ask?','فتح القسم':'Open section'
+});
+
+var S={open:false,el:null,msgs:[],busy:false,busyMsg:'',last:null,gen:0};
+
+/* ================= أدوات عامة ================= */
+function nrm(s){
+  return String(s||'').replace(/[ً-ْـ]/g,'')
+    .replace(/[٠-٩]/g,function(c){return c.charCodeAt(0)-0x0660;}).replace(/[۰-۹]/g,function(c){return c.charCodeAt(0)-0x06F0;})
+    .replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').toLowerCase().replace(/[؟?!.,،:;()«»"]/g,' ').replace(/\s+/g,' ').trim();
+}
+function any(q,arr){for(var i=0;i<arr.length;i++)if(q.indexOf(arr[i])>=0)return true;return false;}
+function cnt(q,arr){var n=0;for(var i=0;i<arr.length;i++)if(q.indexOf(arr[i])>=0)n++;return n;}
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
+function iso(ms){try{return localISO(new Date(ms));}catch(e){var d=new Date(ms);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}}
+function hm(ms){var d=new Date(ms);return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);}
+function pct(a,b){return b?Math.round(a/b*100):0;}
+function lbl(k){return T.brLabel(k);}
+/* نطاق الحساب: أي حساب مرتبط بمدينة (الفرع، مستخدم مركز النقد…) يرى مدينته فقط؛ المشرف وحسابات «كل الفروع» بلا قيد */
+function mine(){var s=T.sess()||{};if(s.role==='admin')return '';var c=String(s.city||'').trim();return (c&&c!=='*'&&c!=='كل المملكة')?T.nb(c):'';}
+function navOk(k){try{return !!T.navOk(k);}catch(e){return false;}}
+function table(head,rows){if(!rows.length)return '';return '| '+head.join(' | ')+' |\n|'+head.map(function(){return '---';}).join('|')+'|\n'+rows.map(function(r){return '| '+r.join(' | ')+' |';}).join('\n');}
+function hrs(ms){return Math.round(ms/36e5*10)/10;}
+function esc0(s){return String(s==null?'':s).replace(/[|*`_]/g,' ');}
+
+/* ================= الصلاحيات لكل موضوع ================= */
+var PERM={
+  /* كل موضوع يتبع صلاحية قسمه الأصلي فقط (أشد من الداشبورد): المنع في إدارة المستخدمين يمنع الإجابة فورًا */
+  faults:function(){return navOk('mf');},
+  feed:function(){return !!T.execVisible();},
+  teams:function(){return navOk('cc');},
+  fleet:function(){return navOk('fleet');},
+  docs:function(){return navOk('fleet');},
+  atms:function(){return true;}
+};
+var TOPIC={fa:'faults',fp:'faults',atm:'faults',rep:'faults',feed:'feed',teams:'teams',fleet:'fleet',docs:'docs',atms:'atms'};
+
+/* ================= فهم السؤال ================= */
+var BANKS=[
+  {n:'الراجحي',k:['راجحي'],m:'راجحي'},{n:'الأهلي',k:['اهلي','snb'],m:'اهلي'},{n:'الرياض',k:['بنك الرياض','riyad'],m:'رياض'},
+  {n:'البلاد',k:['بلاد'],m:'بلاد'},{n:'الإنماء',k:['انماء'],m:'انماء'},{n:'العربي',k:['العربي'],m:'عربي'},
+  {n:'الجزيرة',k:['جزيره'],m:'جزيره'},{n:'الأول',k:['البنك الاول','ساب'],m:'اول'},{n:'الاستثمار',k:['استثمار'],m:'استثمار'}
+];
+function branches(){var out=[];try{activeBranchKeys().forEach(function(k){out.push(k);});}catch(e){}return out;}
+function findBranch(q){
+  var q2=' '+q.replace(/بنك الرياض/g,' ')+' ',bs=branches();
+  var extra={'جده':'جدة','مكه':'مكة','جيزان':'جازان','المدينه':'المدينة','خميس مشيط':'ابها'};
+  for(var a in extra){if(q2.indexOf(a)>=0){var hit=bs.filter(function(b){return T.nb(b)===T.nb(extra[a]);})[0];if(hit)return hit;}}
+  for(var i=0;i<bs.length;i++){var b=nrm(bs[i]),c=b.replace(/^ال/,'');
+    if(q2.indexOf(' '+b)>=0||q2.indexOf('و'+b)>=0||q2.indexOf('ب'+b)>=0||q2.indexOf('ل'+b)>=0||(c.length>=3&&(q2.indexOf(' '+c+' ')>=0||q2.indexOf(' ال'+c)>=0)))return bs[i];}
+  return '';
+}
+function findBank(q){for(var i=0;i<BANKS.length;i++)if(any(q,BANKS[i].k))return BANKS[i];return null;}
+/* رقم الجهاز: رمز لاتيني فيه رقم وحرف (RIY2005296، RAJHI31J، 7EJ) ويُتحقق منه مقابل الأجهزة والأعطال المعروفة */
+function knownAtm(id){
+  try{if(ATMS.some(function(a){return String(a.id).toUpperCase()===id;}))return true;}catch(e){}
+  try{if(typeof MF!=='undefined'&&MF.loaded&&mfAll().some(function(f){return String(f.atm||'').toUpperCase()===id;}))return true;}catch(e){}
+  return false;
+}
+function findAtm(raw){
+  var toks=String(raw||'').toUpperCase().match(/[A-Z0-9]{3,14}/g)||[];
+  for(var i=0;i<toks.length;i++){var k=toks[i];if(/\d/.test(k)&&/[A-Z]/.test(k)&&k!=='SNB'&&(k.length>=6||knownAtm(k)))return k;}
+  return '';
+}
+function atmHit(f,id){var a=String(f.atm||'').toUpperCase();return a===id||(a.length>=3&&id.length>a.length&&id.slice(-a.length)===a)||(id.length>=3&&a.length>id.length&&a.slice(-id.length)===id);}
+function findTop(q){var m=q.match(/(?:اكثر|اعلي|اسوا)\s+(\d{1,2})/);return m?Math.min(50,+m[1]):0;}
+function findPeriod(q){
+  var d=T.today(),m;
+  if((m=q.match(/(?:اخر|خلال)\s+(\d{1,3})\s*(?:يوم|ايام)/)))return {from:T.isoAdd(d,-(+m[1]-1)),to:d,lbl:'آخر '+m[1]+(+m[1]>=3&&+m[1]<=10?' أيام':' يومًا')};
+  if(any(q,['امس','البارحه']))return {from:T.isoAdd(d,-1),to:T.isoAdd(d,-1),lbl:'أمس'};
+  if(any(q,['اسبوعين']))return {from:T.isoAdd(d,-13),to:d,lbl:'آخر 14 يومًا'};
+  if(any(q,['الشهر الماضي','الشهر السابق'])){var p=d.split('-'),y=+p[0],mo=+p[1]-1;if(mo<1){mo=12;y--;}var f=y+'-'+('0'+mo).slice(-2)+'-01';var e=T.isoAdd(d.slice(0,8)+'01',-1);return {from:f,to:e,lbl:'الشهر الماضي'};}
+  if(any(q,['هذا الشهر','الشهر','شهر']))return {from:d.slice(0,8)+'01',to:d,lbl:'هذا الشهر'};
+  if(any(q,['الاسبوع','اسبوع']))return {from:T.isoAdd(d,-6),to:d,lbl:'آخر 7 أيام'};
+  if(any(q,['اليوم']))return {from:d,to:d,lbl:'اليوم'};
+  return null;
+}
+var KW={
+  fault:['عطل','اعطال','عطال','بلاغ','متعطل','تعطل'],
+  active:['قائم','الان','مفتوح','حالي','تجاوز','المهله','مهله','انتظار','تكليف','معلق'],
+  stats:['متوسط','مده','الاغلاق','حسب البنك','حسب الفرع','مقارنه','قارن','احصائيه','اجمالي'],
+  repeat:['اكثر','متكرر','تكرار','تكررت','اعلي'],
+  device:['جهاز','اجهزه','صراف'],
+  feed:['تغذيه','تغذيات','تنفيذ','نفذ','خطه','خطط','تعبئه'],
+  teams:['فرق','فريق','ميدان','خرجت','عادت','خروج','عوده'],
+  fleet:['مصفح','مركبه','مركبات','اسطول','سيارات','جاهزيه','صالحه'],
+  docs:['تامين','استماره','رخصه','فحص','وثائق','وثيقه','تنتهي','منتهي'],
+  atms:['كم صراف','عدد الصرافات','عدد الاجهزه','كم جهاز','عدد اجهزه','الصرافات في','عدد صرافات'],
+  help:['مساعده','ماذا تستطيع','ماذا اسال','وش تقدر','كيف استخدم','الذي استطيع','ماذا يمكن']
+};
+function parse(raw){
+  var q=nrm(raw),e={raw:raw,q:q,br:findBranch(q),bank:findBank(q),per:findPeriod(q),atm:findAtm(raw),top:findTop(q)},it='';
+  var f=cnt(q,KW.fault),sc={
+    atm:e.atm?6:0,
+    rep:(any(q,KW.repeat)&&any(q,KW.device)&&(f||any(q,['تعطلا','تعطلا'])))?5:0,
+    fa:f?(1+cnt(q,KW.active)):0,
+    fp:f?((e.per?2:0)+cnt(q,KW.stats)):0,
+    feed:cnt(q,KW.feed)*2,teams:cnt(q,KW.teams)*1.5,fleet:cnt(q,KW.fleet)*2,docs:cnt(q,KW.docs)*2.5,
+    atms:any(q,KW.atms)?3:0,help:any(q,KW.help)?4:0
+  };
+  if(sc.fp&&sc.fp>=sc.fa)sc.fa=0;else if(sc.fa)sc.fp=0;
+  if(sc.docs&&sc.fleet)sc.fleet=0;
+  if(sc.atms&&!f)sc.atms+=2;
+  var best=0;for(var k in sc){if(sc[k]>best){best=sc[k];it=k;}}
+  /* سؤال متابعة قصير («وفي جدة؟»، «وأمس؟»): نفس موضوع السؤال السابق مع القيم الجديدة */
+  if(!it&&S.last&&(e.br||e.bank||e.per)){var L=S.last;it=L.it;
+    if(!e.br&&!e.bank){e.br=L.br;e.bank=L.bank;}else if(e.br&&!e.bank){e.bank=null;}else if(e.bank&&!e.br){e.br=L.br;}
+    e.per=e.per||L.per;e.top=e.top||L.top;e.atm='';e.follow=true;}
+  if(!e.br){for(var i=0;i<OTHER_CITIES.length;i++)if(q.indexOf(OTHER_CITIES[i])>=0){
+    /* مدينة تتبع فرعًا بحسب قواعد النظام (مثل تبوك ← المدينة المنورة) */
+    var nbo=T.nb(OTHER_CITIES[i]),hit=branches().filter(function(b){return T.nb(b)===nbo;})[0];
+    if(hit){e.br=hit;e.via=OTHER_CITIES[i];}else e.other=OTHER_CITIES[i];break;}}
+  e.it=it;return e;
+}
+/* مدن معروفة ليست ضمن فروع النظام: نوضح ذلك بدل عرض إجمالي كل الفروع */
+var OTHER_CITIES=['تبوك','القصيم','بريده','حائل','الجوف','سكاكا','عرعر','الخبر','الاحساء','الجبيل','ينبع','القنفذه','الخرج'];
+
+/* ================= تحميل البيانات عند الحاجة ================= */
+async function needFaults(){
+  if(typeof MF==='undefined')throw new Error('nofaults');
+  if(MF.loaded)return;
+  S.busyMsg='جارٍ تحميل بيانات الأعطال… (أول مرة في هذا المتصفح قد تستغرق دقيقتين)';paint(false);
+  try{if(typeof mfSync==='function')mfSync();}catch(e){}
+  for(var i=0;i<480&&!MF.loaded;i++)await sleep(500);
+  if(!MF.loaded)throw new Error('slow');
+}
+async function needCC(){
+  try{if(typeof ccSync==='function')ccSync(false);}catch(e){}
+  for(var i=0;i<60;i++){try{if(typeof CC==='undefined'||CC._fullAt||!cloudOn())return;}catch(e){return;}if(i===2){S.busyMsg='جارٍ تحميل بيانات مراكز النقد…';paint(false);}await sleep(500);}
+}
+function fleetReady(){return typeof FLEET_CLOUD!=='undefined'&&FLEET_CLOUD&&typeof FLEET!=='undefined'&&FLEET&&Array.isArray(FLEET.vehicles);}
+async function vehicles(withDocs){
+  if(withDocs){
+    if(!fleetReady()){S.busyMsg='جارٍ تحميل بيانات الأسطول…';paint(false);try{await loadFleetCloud();}catch(e){}}
+    if(!window.VD_OK){try{await vdLoad();}catch(e){}}
+    if(!fleetReady())throw new Error('nodocs');
+    return FLEET.vehicles;
+  }
+  if(fleetReady())return FLEET.vehicles;
+  return T.cached('ai|fleet',async function(){
+    var r=await cloudSelectAll('fleet_vehicles','select=id,side,plate,branch,status,notes&deleted=eq.false&order=id');
+    if(!Array.isArray(r))throw new Error('fleet');return r;
+  });
+}
+
+/* ================= الإجابات ================= */
+var GO={mf:'فتح قسم الأعطال',mon:'فتح مركز المراقبة',cc:'فتح مراكز النقد',fleet:'فتح قسم الأسطول',atm:'فتح قسم الصراف الآلي'};
+function brFilter(e){return mine()||e.br||'';}
+function scopeNote(e){var m=mine();return m?('نطاقك: فرع '+lbl(m)):(e.br?('فرع '+lbl(T.nb(e.br))):'كل الفروع');}
+function outOfScope(e){var m=mine();return m&&e.br&&T.nb(e.br)!==m;}
+function faultsBase(e){
+  var list=[];try{list=mfScoped(mfAll());}catch(x){list=[];}
+  var b=brFilter(e);if(b)list=list.filter(function(f){return f.nb===T.nb(b);});
+  if(e.bank)list=list.filter(function(f){return nrm(f.bank).indexOf(e.bank.m)>=0;});
+  return list;
+}
+function fDay(f){var ms=mfRepMs(f);return ms?iso(ms):String(f.fdate||'').slice(0,10);}
+function fLine(f){return '**'+esc0(f.atm||'—')+'** — '+esc0([f.bank,lbl(f.nb)].filter(Boolean).join(' · '))+' — منذ '+T.durTxt(mfDur(f))+(f.st==='open'?' (بانتظار التكليف)':'');}
+function where(e){return (e.bank?('بنك '+e.bank.n+' · '):'')+scopeNote(e);}
+
+function ansFaultsActive(e){
+  var all=faultsBase(e),act=all.filter(mfIsActive),over=act.filter(mfOver),wait=act.filter(function(f){return f.st==='open';}),ven=all.filter(function(f){return f.st==='vendor';});
+  if(!act.length)return {text:'**لا توجد أعطال قائمة الآن** ('+where(e)+').'+(ven.length?('\n\nمحوّلة للشركة الموردة ولم تُغلق بعد: '+num(ven.length)+'.'):''),src:['قسم أعطال الصرافات — الحالة الآن'],go:'mf'};
+  var key=brFilter(e)?'bank':'nb',by={};
+  act.forEach(function(f){var k=(key==='bank'?(f.bank||'—'):lbl(f.nb||'—'));var o=by[k]||(by[k]={a:0,o:0,w:0});o.a++;if(mfOver(f))o.o++;if(f.st==='open')o.w++;});
+  var ks=Object.keys(by).sort(function(a,b){return by[b].a-by[a].a;});
+  var rows=ks.map(function(k){return [esc0(k),num(by[k].a),num(by[k].o),num(by[k].w)];});
+  var oldest=act.slice().sort(function(a,b){return mfDur(b)-mfDur(a);}).slice(0,5);
+  var worst=ks.slice().sort(function(a,b){return by[b].o-by[a].o;})[0];
+  var txt='**الأعطال القائمة الآن: '+num(act.length)+'** ('+where(e)+')\n'+
+    '- تجاوزت مهلة الساعتين: **'+num(over.length)+'**\n- بانتظار التكليف: **'+num(wait.length)+'**'+(ven.length?('\n- محوّلة للشركة الموردة ولم تُغلق بعد (غير محسوبة أعلاه): '+num(ven.length)):'')+'\n\n'+
+    table([key==='bank'?'البنك':'الفرع','قائمة','تجاوزت المهلة','بانتظار التكليف'],rows)+
+    '\n\n**الأقدم:**\n'+oldest.map(function(f){return '- '+fLine(f);}).join('\n')+
+    (ks.length>1&&by[worst].o?('\n\n**مقترح:** ابدأ ب'+(key==='bank'?'':'فرع ')+worst+' ('+num(by[worst].o)+' متجاوزة للمهلة)، ثم كلّف الأعطال «بانتظار التكليف».'):'');
+  return {text:txt,src:['قسم أعطال الصرافات — الحالة الآن'],go:'mf'};
+}
+function ansFaultsPeriod(e){
+  var p=e.per||{from:T.isoAdd(T.today(),-29),to:T.today(),lbl:'آخر 30 يومًا'};
+  var list=faultsBase(e).filter(function(f){var d=fDay(f);return d>=p.from&&d<=p.to;});
+  var cov=(MF.minDate&&p.from<MF.minDate)?('\n\n_البيانات المحمّلة في هذا المتصفح تبدأ من '+MF.minDate+'. لفترة أقدم افتح قسم الأعطال واختر المدى._'):'';
+  if(!list.length)return {text:'لا أعطال مسجلة في '+p.lbl+' ('+where(e)+').'+cov,src:['قسم أعطال الصرافات — '+p.from+' → '+p.to],go:'mf'};
+  var key=(brFilter(e)&&!e.bank)?'bank':'nb';if(/حسب البنك|البنوك/.test(e.q))key='bank';if(/حسب الفرع|الفروع/.test(e.q))key='nb';
+  var by={},closed=list.filter(function(f){return f.st==='closed';});
+  list.forEach(function(f){var k=key==='bank'?(f.bank||'—'):lbl(f.nb||'—');var o=by[k]||(by[k]={n:0,c:0,ms:0,o:0});o.n++;if(f.st==='closed'){o.c++;o.ms+=mfDur(f);}if(mfOver(f))o.o++;});
+  var rows=Object.keys(by).sort(function(a,b){return by[b].n-by[a].n;}).map(function(k){var o=by[k];return [esc0(k),num(o.n),num(o.c),o.c?String(hrs(o.ms/o.c)):'—',num(o.o)];});
+  var avg=closed.length?hrs(closed.reduce(function(s,f){return s+mfDur(f);},0)/closed.length):null,ov=list.filter(mfOver).length;
+  var txt='**أعطال '+p.lbl+': '+num(list.length)+'** ('+where(e)+')\n'+
+    '- المغلقة: '+num(closed.length)+' · القائمة: '+num(list.filter(mfIsActive).length)+'\n'+
+    (avg!=null?('- متوسط مدة الإغلاق: **'+avg+' ساعة**\n'):'')+
+    '- تجاوزت مهلة الساعتين: '+num(ov)+' ('+pct(ov,list.length)+'%)\n\n'+
+    table([key==='bank'?'البنك':'الفرع','الأعطال','المغلقة','متوسط الإغلاق (ساعة)','تجاوزت المهلة'],rows)+cov;
+  return {text:txt,src:['قسم أعطال الصرافات — '+p.from+' → '+p.to],go:'mf'};
+}
+function ansAtm(e){
+  var id=e.atm,list=[];try{list=mfScoped(mfAll()).filter(function(f){return atmHit(f,id);});}catch(x){}
+  var a=null;try{a=ATMS.filter(function(x){return String(x.id).toUpperCase()===id;})[0]||null;}catch(x){}
+  var m=mine();if(m&&a&&T.nb(a.c)!==m)return {text:'الجهاز '+id+' خارج نطاق فرعك.',src:[]};
+  var head='**الجهاز '+id+'**'+(a?(' — '+esc0(a.n)+' · '+lbl(T.nb(a.c))):(list.length?'':' (غير موجود في قائمة الصرافات)'))+'\n\n';
+  if(!list.length)return {text:head+'لا أعطال مسجلة لهذا الجهاز في البيانات المحمّلة'+(MF.minDate?(' (منذ '+MF.minDate+')'):'')+'.',src:['قسم أعطال الصرافات'],go:'mf'};
+  list.sort(function(x,y){return mfRepMs(y)-mfRepMs(x);});
+  var act=list.filter(mfIsActive);
+  var rows=list.slice(0,10).map(function(f){return [fDay(f),esc0(MF_ST[f.st]||f.st),T.durTxt(mfDur(f)),esc0(String(f.desc||'').slice(0,60))||'—'];});
+  return {text:head+'عدد الأعطال: **'+num(list.length)+'**'+(act.length?(' · منها قائمة الآن: **'+num(act.length)+'**'):'')+'\n\n'+table(['التاريخ','الحالة','المدة','الوصف'],rows)+(list.length>10?('\n\n(آخر 10 من '+num(list.length)+')'):''),src:['قسم أعطال الصرافات'],go:'mf'};
+}
+function ansRepeat(e){
+  var p=e.per||{from:T.isoAdd(T.today(),-29),to:T.today(),lbl:'آخر 30 يومًا'},n=e.top||10;
+  var list=faultsBase(e).filter(function(f){var d=fDay(f);return d>=p.from&&d<=p.to;}),by={};
+  list.forEach(function(f){var k=String(f.atm||'').toUpperCase();if(!k)return;var o=by[k]||(by[k]={n:0,f:f});o.n++;});
+  var top=Object.keys(by).filter(function(k){return by[k].n>1;}).sort(function(a,b){return by[b].n-by[a].n;}).slice(0,n);
+  if(!top.length)return {text:'لا توجد أجهزة تكررت أعطالها في '+p.lbl+' ('+where(e)+').',src:['قسم أعطال الصرافات — '+p.from+' → '+p.to],go:'mf'};
+  var rows=top.map(function(k,i){var f=by[k].f;return [String(i+1),'**'+k+'**',esc0(String(f.site||'').slice(0,30))||'—',lbl(f.nb),esc0(f.bank||'—'),num(by[k].n)];});
+  return {text:'**أكثر الأجهزة تكرارًا للأعطال — '+p.lbl+'** ('+where(e)+')\n\n'+table(['#','الجهاز','الموقع','الفرع','البنك','الأعطال'],rows)+'\n\n**مقترح:** الأجهزة المتكررة تستحق فحصًا وقائيًا أو مراجعة مع البنك أو الشركة الموردة.',src:['قسم أعطال الصرافات — '+p.from+' → '+p.to],go:'mf'};
+}
+async function ansFeed(e){
+  var p=e.per||{from:T.today(),to:T.today(),lbl:'اليوم'},b=brFilter(e),rows=[],tot=0,done=0;
+  if(p.from===T.today()&&p.to===T.today()){
+    var y=await T.execToday(false);if(!y)throw new Error('feed');
+    var bb=y.byBranch||{};Object.keys(bb).forEach(function(k){if(b&&k!==T.nb(b))return;var o=bb[k];tot+=o.total;done+=o.done;rows.push({c:[lbl(k),num(o.total),num(o.done),num(o.not||0),pct(o.done,o.total)+'%'],p:pct(o.done,o.total)});});
+    var nl=(y.notList||[]).filter(function(x){return !b||T.nb(x.branch)===T.nb(b);}),rs={};
+    nl.forEach(function(x){var r=String(x.reason||'').trim()||'بدون سبب مسجّل';rs[r]=(rs[r]||0)+1;});
+    if(!tot)return {text:'لا توجد خطة تغذية معتمدة لليوم ('+scopeNote(e)+').',src:['مركز المراقبة — خطط اليوم'],go:'mon'};
+    rows.sort(function(x,z){return x.p-z.p;});
+    var rest=tot-done-nl.length,hasNot=rows.some(function(r){return r.c[3]!=='0';});
+    var txt='**تنفيذ تغذية اليوم: '+pct(done,tot)+'%** — '+num(done)+' من '+num(tot)+' جهاز ('+scopeNote(e)+')\n\n'+
+      (hasNot?table(['الفرع','المخطط','تمت','لم تُنفّذ','النسبة'],rows.map(function(r){return r.c;}))
+        :table(['الفرع','المخطط','تمت','النسبة'],rows.map(function(r){return [r.c[0],r.c[1],r.c[2],r.c[4]];})))+
+      (nl.length?('\n\n**أسباب عدم التنفيذ:**\n'+Object.keys(rs).sort(function(a,z){return rs[z]-rs[a];}).map(function(r){return '- '+esc0(r)+': '+num(rs[r]);}).join('\n')):'')+
+      (rest>0?('\n\nالمتبقي بلا حالة حتى الآن: '+num(rest)+' جهاز.'):'');
+    return {text:txt,src:['مركز المراقبة — خطط اليوم المعتمدة وحالات الأجهزة'],go:'mon'};
+  }
+  var fl=await T.feedLog(p.from,p.to,false),dl=await T.doneLog(p.from,p.to,false),by={};
+  (fl||[]).forEach(function(r){var k=T.nb(r.c);if(b&&k!==T.nb(b))return;var o=by[k]||(by[k]={n:0,d:0,days:{}});o.n+=r.n||0;o.days[r.d]=(o.days[r.d]||0)+(r.n||0);});
+  Object.keys(by).forEach(function(k){var o=by[k];Object.keys(o.days).forEach(function(d){o.d+=Math.min(o.days[d],((dl||{})[d]||{})[k]||0);});tot+=o.n;done+=o.d;});
+  if(!tot)return {text:'لا توجد خطط تغذية معتمدة في '+p.lbl+' ('+scopeNote(e)+').',src:['سجل التغذيات المعتمدة'],go:'mon'};
+  rows=Object.keys(by).map(function(k){var o=by[k];return {c:[lbl(k),num(o.n),num(o.d),pct(o.d,o.n)+'%'],p:pct(o.d,o.n)};}).sort(function(x,z){return x.p-z.p;});
+  return {text:'**تنفيذ التغذية — '+p.lbl+': '+pct(done,tot)+'%** — '+num(done)+' من '+num(tot)+' ('+scopeNote(e)+')\n\n'+table(['الفرع','المخطط','تمت','النسبة'],rows.map(function(r){return r.c;}))+'\n\n_أسباب عدم التنفيذ متاحة لليوم الحالي فقط. للأيام السابقة افتح مركز المراقبة._',
+    src:['سجل التغذيات المعتمدة + حالات «تمت» في مركز المراقبة — '+p.from+' → '+p.to],go:'mon'};
+}
+async function ansTeams(e){
+  await needCC();
+  var d=T.today(),pre='team|'+d+'|',b=brFilter(e),cm={},by={},field=[];
+  try{ccCenters().forEach(function(c){cm[c.id]=c;});}catch(x){}
+  Object.keys((typeof CC_ROWS!=='undefined'&&CC_ROWS)||{}).forEach(function(key){
+    if(key.indexOf(pre)!==0)return;var r=CC_ROWS[key];if(!r||r.deleted)return;var dd=r.data||{},p=key.split('|'),city=p[2],ti=+p[3];
+    if(b&&T.nb(city)!==T.nb(b))return;
+    var cen=(r.center_id&&cm[r.center_id])?cm[r.center_id].name:lbl(T.nb(city));
+    var o=by[cen]||(by[cen]={o:0,r:0,f:0});
+    if(dd.out&&dd.out.at)o.o++;if(dd.ret&&dd.ret.at)o.r++;
+    if(dd.out&&dd.out.at&&!(dd.ret&&dd.ret.at)){o.f++;field.push('- فريق '+(ti+1)+' — '+esc0(cen)+' — خرج '+hm(Date.parse(dd.out.at))+' (منذ '+T.durTxt(Date.now()-Date.parse(dd.out.at))+')');}
+  });
+  var ks=Object.keys(by);if(!ks.length)return {text:'لم يُسجَّل خروج أي فريق اليوم حتى الآن ('+scopeNote(e)+').',src:['مراكز النقد — اليوم'],go:'cc'};
+  var O=0,R=0,F=0;ks.forEach(function(k){O+=by[k].o;R+=by[k].r;F+=by[k].f;});
+  return {text:'**الفرق في الميدان الآن: '+num(F)+'** ('+scopeNote(e)+')\n- خرجت اليوم: '+num(O)+' · عادت: '+num(R)+'\n\n'+
+    table(['المركز','خرجت','عادت','في الميدان'],ks.sort(function(a,z){return by[z].f-by[a].f;}).map(function(k){return [esc0(k),num(by[k].o),num(by[k].r),num(by[k].f)];}))+
+    (field.length?('\n\n**في الميدان الآن:**\n'+field.slice(0,15).join('\n')):''),src:['مراكز النقد — خروج وعودة الفرق اليوم'],go:'cc'};
+}
+function vBranch(v){var c='';try{c=fleetBranchCanon(v.branch)||v.branch;}catch(x){c=v.branch;}return c||'غير محدد';}
+function vMatch(v,b){if(!b)return true;var c=vBranch(v);if(T.nb(c)===T.nb(b))return true;try{return T.fleetKeyOf(c)===T.fleetKeyOf(lbl(T.nb(b)));}catch(x){return false;}}
+async function ansFleet(e){
+  var v=await vehicles(false),b=brFilter(e);v=v.filter(function(x){return vMatch(x,b);});
+  if(!v.length)return {text:'لا توجد مركبات مسجّلة'+(b?(' لفرع '+lbl(T.nb(b))):'')+'.',src:['قسم الأسطول'],go:'fleet'};
+  var ok=function(x){return String(x.status||'').trim()==='صالحة';},by={},st={};
+  v.forEach(function(x){var k=vBranch(x),o=by[k]||(by[k]={n:0,ok:0});o.n++;if(ok(x))o.ok++;else{var s=String(x.status||'').trim()||'بدون حالة';st[s]=(st[s]||0)+1;}});
+  var n=v.length,k=v.filter(ok).length;
+  var rows=Object.keys(by).sort(function(a,z){return by[z].n-by[a].n;}).map(function(x){var o=by[x];return [esc0(x),num(o.n),num(o.ok),pct(o.ok,o.n)+'%',num(o.n-o.ok)];});
+  var bad=v.filter(function(x){return !ok(x);});
+  return {text:'**جاهزية المصفحات: '+pct(k,n)+'%** — '+num(k)+' صالحة من '+num(n)+' ('+scopeNote(e)+')\n\n'+
+    (Object.keys(st).length?('**غير الصالحة حسب الحالة:** '+Object.keys(st).sort(function(a,z){return st[z]-st[a];}).map(function(s){return esc0(s)+' '+num(st[s]);}).join(' · ')+'\n\n'):'')+
+    (b&&!bad.length?'جميع المركبات صالحة.':b?table(['اللوحة','الجانب','الحالة','ملاحظة'],bad.slice(0,25).map(function(x){return [esc0(x.plate||'—'),esc0(x.side||'—'),esc0(x.status||'—'),esc0(String(x.notes||'').slice(0,40))||'—'];}))
+      :table(['الفرع','الإجمالي','صالحة','النسبة','غير صالحة'],rows))+
+    '\n\n_«صالحة» = حالة المركبة «صالحة» تمامًا كما في قسم الأسطول._',src:['قسم الأسطول — الحالة الحالية'],go:'fleet'};
+}
+async function ansDocs(e){
+  var v=await vehicles(true),b=brFilter(e),q=e.q,lim=30,m=q.match(/(\d{1,3})\s*(?:يوم|ايام)/);if(m)lim=+m[1];
+  v=v.filter(function(x){return vMatch(x,b);});
+  var kinds=[];if(any(q,['تامين']))kinds.push('ins');if(any(q,['استماره','رخصه']))kinds.push('lic');if(any(q,['فحص']))kinds.push('insp');if(!kinds.length)kinds=['ins','lic','insp'];
+  var NM={ins:'التأمين',lic:'رخصة السير (الاستمارة)',insp:'الفحص الدوري'},F={ins:function(x){return vdIns(x);},lic:function(x){return vdLic(x);},insp:function(x){return vdInsp(x);}};
+  var sum=[],list=[];
+  kinds.forEach(function(kd){var ex=0,soon=0,none=0;v.forEach(function(x){var r=F[kd](x);if(r.n==null){none++;return;}if(r.n<0){ex++;list.push({x:x,kd:kd,n:r.n});}else if(r.n<=lim){soon++;list.push({x:x,kd:kd,n:r.n});}});
+    sum.push([NM[kd],num(ex),num(soon),num(none)]);});
+  list.sort(function(a,z){return a.n-z.n;});
+  return {text:'**وثائق المركبات** ('+scopeNote(e)+' · '+num(v.length)+' مركبة)\n\n'+table(['الوثيقة','منتهية','تنتهي خلال '+lim+' يومًا','غير مسجّلة'],sum)+
+    (list.length?('\n\n**الأقرب انتهاءً:**\n'+table(['اللوحة','الفرع','الوثيقة','المتبقي'],list.slice(0,20).map(function(o){return [esc0(o.x.plate||'—'),esc0(vBranch(o.x)),NM[o.kd],o.n<0?('منتهية منذ '+(-o.n)+' يوم'):(o.n+' يوم')];}))):'\n\nلا وثائق منتهية أو قريبة الانتهاء.'),
+    src:['قسم الأسطول — وثائق المركبات'],go:'fleet'};
+}
+function ansAtms(e){
+  var b=brFilter(e),keys={},by={},n=0;try{activeBranchKeys().forEach(function(k){keys[k]=1;});}catch(x){}
+  try{ATMS.forEach(function(a){var k=T.nb(a.c);if(!keys[k])return;if(b&&k!==T.nb(b))return;by[k]=(by[k]||0)+1;n++;});}catch(x){}
+  var rows=Object.keys(by).sort(function(a,z){return by[z]-by[a];}).map(function(k){return [lbl(k),num(by[k])];});
+  return {text:'**عدد الصرافات: '+num(n)+'** ('+scopeNote(e)+')'+(b?'':'\n\n'+table(['الفرع','الصرافات'],rows)),src:['قائمة الصرافات في النظام'],go:'atm'};
+}
+function examples(){
+  var ex=[];
+  if(PERM.faults())ex.push('كم عدد الأعطال القائمة الآن؟','أعطال هذا الشهر حسب البنك','أكثر 10 أجهزة تكرارًا للأعطال');
+  if(PERM.feed())ex.push('نسبة تنفيذ التغذية اليوم','تنفيذ التغذية آخر 7 أيام');
+  if(PERM.teams())ex.push('كم فريقًا في الميدان الآن؟');
+  if(PERM.fleet())ex.push('جاهزية المصفحات حسب الفرع');
+  if(PERM.docs())ex.push('التأمين الذي ينتهي خلال 30 يومًا');
+  ex.push('كم عدد الصرافات في كل فرع؟');
+  return ex;
+}
+function ansHelp(){
+  return {text:'أستطيع الإجابة من بيانات النظام عن:\n'+
+    (PERM.faults()?'- **الأعطال القائمة** (تجاوز المهلة، بانتظار التكليف) — مثال: «أعطال جدة القائمة»\n- **أعطال فترة** ومتوسط مدة الإغلاق — «أعطال الشهر الماضي حسب البنك»\n- **جهاز محدد** — «سجل الجهاز RIY2005296»\n- **الأجهزة المتكررة** — «أكثر 10 أجهزة تعطلًا»\n':'')+
+    (PERM.feed()?'- **التغذية** — «نسبة التنفيذ اليوم»، «تنفيذ أمس»، «آخر 7 أيام»\n':'')+
+    (PERM.teams()?'- **الفرق الميدانية** — «كم فريقًا في الميدان؟»\n':'')+
+    (PERM.fleet()?'- **الأسطول** — «جاهزية المصفحات في أبها»\n':'')+
+    (PERM.docs()?'- **وثائق المركبات** — «الفحص المنتهي»، «تأمين ينتهي خلال 60 يومًا»\n':'')+
+    '- **الصرافات** — «كم صرافًا في الطائف؟»\n\nيمكنك تحديد الفرع والبنك والفترة (اليوم، أمس، هذا الأسبوع، هذا الشهر، الشهر الماضي، آخر N يومًا)، والمتابعة بسؤال قصير مثل «وفي جدة؟».',src:[]};
+}
+async function answer(raw){
+  var e=parse(raw);
+  if(!e.it)return {text:'لم أفهم السؤال بدقة، ولا أريد أن أخمّن. جرّب صياغة قريبة من هذه الأمثلة، أو اكتب «ماذا تستطيع؟»:',src:[],sug:examples().slice(0,4)};
+  if(e.it==='help')return ansHelp();
+  var tp=TOPIC[e.it];if(tp&&PERM[tp]&&!PERM[tp]())return {text:'هذه البيانات خارج صلاحيات حسابك، لذلك لا أستطيع عرضها.',src:[]};
+  if(e.other&&!mine())return {text:'«'+e.other+'» ليست ضمن فروع النظام الحالية، فلا توجد لها بيانات. الفروع المتاحة: '+branches().map(function(b){return lbl(b);}).join('، ')+'.',src:[]};
+  var note=outOfScope(e)?('_صلاحيتك تقتصر على فرع '+lbl(mine())+'، لذلك عُرضت بيانات فرعك._\n\n'):'';
+  S.last={it:e.it,br:e.br,bank:e.bank,per:e.per,top:e.top};
+  var r;
+  try{
+    if(tp==='faults')await needFaults();
+    if(e.it==='fa')r=ansFaultsActive(e);else if(e.it==='fp')r=ansFaultsPeriod(e);else if(e.it==='atm')r=ansAtm(e);else if(e.it==='rep')r=ansRepeat(e);
+    else if(e.it==='feed')r=await ansFeed(e);else if(e.it==='teams')r=await ansTeams(e);else if(e.it==='fleet')r=await ansFleet(e);
+    else if(e.it==='docs')r=await ansDocs(e);else if(e.it==='atms')r=ansAtms(e);
+  }catch(x){
+    try{console.warn('[m360 assistant]',x);}catch(_){}
+    var m=String(x&&x.message||'');
+    return {text:m==='slow'?'ما زالت بيانات الأعطال قيد التحميل في هذا المتصفح. حاول بعد دقيقة.':'تعذّرت قراءة البيانات اللازمة الآن. تأكد من الاتصال ثم حاول مرة أخرى.',src:[],err:true};
+  }
+  if(r&&e.via&&!mine())note+='_«'+e.via+'» تتبع فرع '+lbl(T.nb(e.br))+' في النظام، لذلك عُرضت بيانات الفرع كاملًا._\n\n';
+  if(r&&note)r.text=note+r.text;
+  return r;
+}
+
+/* ================= عرض الإجابة: Markdown مبسّط وآمن (يُهرَّب النص أولًا) ================= */
+function inline(s){return esc(s).replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/(^|\s)_([^_]+)_(?=\s|$)/g,'$1<i>$2</i>');}
+function md(src){
+  var L=String(src||'').replace(/\r/g,'').split('\n'),out=[],i=0;
+  while(i<L.length){
+    var l=L[i];
+    if(/^\s*\|.*\|\s*$/.test(l)&&i+1<L.length&&/^\s*\|?[\s:-]+\|[\s|:-]*$/.test(L[i+1])){
+      var rows=[];rows.push(l);i+=2;while(i<L.length&&/^\s*\|.*\|\s*$/.test(L[i])){rows.push(L[i]);i++;}
+      var cells=function(r){return r.trim().replace(/^\||\|$/g,'').split('|').map(function(c){return c.trim();});};
+      out.push('<div class="m2-tw"><table class="m2-tbl"><thead><tr>'+cells(rows[0]).map(function(c){return '<th>'+inline(c)+'</th>';}).join('')+'</tr></thead><tbody>'+
+        rows.slice(1).map(function(r){return '<tr>'+cells(r).map(function(c){return '<td>'+inline(c)+'</td>';}).join('')+'</tr>';}).join('')+'</tbody></table></div>');
+      continue;
+    }
+    if(/^\s*[-•]\s+/.test(l)){var li=[];while(i<L.length&&/^\s*[-•]\s+/.test(L[i])){li.push('<li>'+inline(L[i].replace(/^\s*[-•]\s+/,''))+'</li>');i++;}out.push('<ul>'+li.join('')+'</ul>');continue;}
+    if(l.trim())out.push('<p>'+inline(l)+'</p>');
+    i++;
+  }
+  return out.join('');
+}
+
+/* ================= الرسم ================= */
+function chips(list){return '<div class="m2-aisug">'+list.map(function(q){return '<button type="button" class="m2-chip" data-q="'+esc(q)+'">'+esc(t(q))+'</button>';}).join('')+'</div>';}
+function msgHTML(m){
+  if(m.role==='user')return '<div class="m2-msg m2-mu"><div class="m2-bub">'+esc(m.text)+'</div></div>';
+  var foot=(m.src&&m.src.length?('<span>'+esc(t('المصادر'))+':</span>'+m.src.map(function(s){return '<span class="m2-badge">'+esc(s)+'</span>';}).join('')):'')+
+    (m.go&&navOk(m.go)?('<button type="button" class="m2-btn m2-aigo" data-go="'+esc(m.go)+'">'+esc(GO[m.go]||t('فتح القسم'))+'</button>'):'');
+  return '<div class="m2-msg m2-ma'+(m.err?' m2-merr':'')+'"><span class="m2-aiav">'+ic('spark',16)+'</span><div class="m2-bub">'+md(m.text)+
+    (m.sug&&m.sug.length?chips(m.sug):'')+(foot?('<div class="m2-src">'+foot+'</div>'):'')+'</div></div>';
+}
+function paint(keepInput){
+  if(!S.open||!S.el)return;
+  var inp=S.el.querySelector('#m2AiQ'),val=inp?inp.value:'';
+  var head='<div class="m2-ph"><div><div class="m2-crumb">'+esc(t('الذكاء'))+'</div>'+
+    '<h1>'+esc(t('مساعد مسار'))+' <span class="m2-badge m2-b-gold">'+esc(t('داخلي'))+'</span></h1>'+
+    '<p>'+esc(t('اسأل عن الأعطال والتغذية والفرق والأسطول — الإجابة تُحسب داخل النظام من بياناته وضمن صلاحياتك.'))+'</p></div>'+
+    '<div class="m2-acts"><button type="button" class="m2-btn" id="m2AiNew"'+(S.msgs.length?'':' disabled')+'>'+ic('refresh',16)+'<span>'+esc(t('محادثة جديدة'))+'</span></button></div></div>';
+  var body=S.msgs.length?S.msgs.map(msgHTML).join(''):
+    ('<div class="m2-aiempty"><span class="m2-aiav m2-aibig">'+ic('spark',26)+'</span><h3>'+esc(t('أسئلة مقترحة'))+'</h3>'+chips(examples().slice(0,6).concat(['ما الذي أستطيع سؤاله؟']))+'</div>');
+  if(S.busy)body+='<div class="m2-msg m2-ma"><span class="m2-aiav">'+ic('spark',16)+'</span><div class="m2-bub m2-typing"><i></i><i></i><i></i><span>'+esc(S.busyMsg||t('جارٍ التحليل'))+'</span></div></div>';
+  var chat='<section class="m2-card m2-aichat"><div class="m2-aimsgs" id="m2AiMsgs">'+body+'</div>'+
+    '<form class="m2-aiform" id="m2AiForm" autocomplete="off"><textarea id="m2AiQ" rows="1" maxlength="300" placeholder="'+esc(t('اكتب سؤالك…'))+'"'+(S.busy?' disabled':'')+'></textarea>'+
+    '<button type="submit" class="m2-btn m2-pri"'+(S.busy?' disabled':'')+'>'+esc(t('إرسال'))+'</button></form></section>';
+  var rules=['يعمل داخل النظام بالكامل — لا يُرسل أي بيان خارجه','يقرأ البيانات ضمن صلاحياتك فقط','للقراءة فقط: لا يضيف ولا يعدّل ولا يحذف',
+    'يحسب الأرقام بنفس قواعد الأقسام','يجيب عن الأسئلة المدعومة، ويقترح البدائل إن لم يفهم','المحادثة لا تُحفظ وتُمسح عند تسجيل الخروج'];
+  var side=T.cardBox('ضوابط المساعد','<ul class="m2-airules">'+rules.map(function(r){return '<li>'+ic('check',15)+'<span>'+esc(t(r))+'</span></li>';}).join('')+'</ul>',{cls:'m2-airside'});
+  S.el.innerHTML=head+'<div class="m2-g m2-aig">'+chat+side+'</div>';
+  var q=S.el.querySelector('#m2AiQ');if(q){q.value=keepInput?val:'';if(!S.busy)try{q.focus({preventScroll:true});}catch(e){}}
+  var box=S.el.querySelector('#m2AiMsgs');if(box)box.scrollTop=box.scrollHeight;
+}
+
+/* ================= الإرسال ================= */
+async function ask(text){
+  text=String(text||'').trim();if(!text||S.busy)return;
+  S.msgs.push({role:'user',text:text});S.busy=true;S.busyMsg='';paint(false);
+  var g=S.gen,r=null;try{r=await answer(text);}catch(e){r=null;}
+  if(g!==S.gen)return; /* بدأت محادثة جديدة أو تغيّر المستخدم أثناء الحساب: تُهمل الإجابة القديمة */
+  S.busy=false;S.busyMsg='';
+  if(!r)r={text:'حدث خطأ غير متوقع أثناء الحساب. حاول مرة أخرى.',err:true,src:[]};
+  S.msgs.push({role:'assistant',text:r.text,src:r.src||[],go:r.go||'',sug:r.sug||null,err:!!r.err});
+  if(S.msgs.length>60)S.msgs=S.msgs.slice(-60);
+  paint(false);
+}
+function onClick(e){
+  var g=e.target.closest?e.target.closest('[data-go]'):null;if(g){M.go(g.getAttribute('data-go'));return;}
+  var c=e.target.closest?e.target.closest('[data-q]'):null;if(c){ask(c.getAttribute('data-q'));return;}
+  if(e.target.closest&&e.target.closest('#m2AiNew')){S.gen++;S.msgs=[];S.last=null;S.busy=false;S.busyMsg='';paint(false);}
+}
+
+M.addPage({
+  k:'ai',g:'ai',ic:'spark',lbl:'مساعد مسار',
+  ok:function(){return true;},
+  open:function(el){
+    S.open=true;S.el=el;
+    if(!el.getAttribute('data-wired')){el.setAttribute('data-wired','1');el.addEventListener('click',onClick);
+      el.addEventListener('submit',function(e){if(e.target&&e.target.id==='m2AiForm'){e.preventDefault();var q=el.querySelector('#m2AiQ');ask(q&&q.value);}});
+      el.addEventListener('keydown',function(e){if(e.target&&e.target.id==='m2AiQ'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();ask(e.target.value);}});}
+    paint(false);
+  },
+  close:function(){S.open=false;}
+});
+/* للاختبار المحلي: تشغيل المحرك مباشرة دون واجهة */
+M.aiAsk=function(q){return answer(q);};
+M.aiParse=function(q){var e=parse(q);return {it:e.it,br:e.br,bank:e.bank&&e.bank.n,per:e.per&&e.per.lbl,atm:e.atm,top:e.top};};
+/* تُمسح المحادثة فور تسجيل الخروج أو تغيّر المستخدم */
+var who='';
+setInterval(function(){var s=T.sess()||{},u=document.body.classList.contains('authed')?(s.u||''):'';if(u!==who){var prev=who;who=u;if(!prev&&u)return;S.gen++;S.msgs=[];S.last=null;S.busy=false;S.busyMsg='';if(!u&&S.el)S.el.innerHTML='';else if(S.open)paint(false);}},2000);
 })();
 
 </script>
