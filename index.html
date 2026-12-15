@@ -1658,6 +1658,690 @@ body.authed #loginOverlay{display:none}
 .m360-logo-hero{width:min(420px,86%);height:auto;display:block;margin:0 auto;border-radius:14px}
 @media(max-width:560px){.m360-logo-top{height:38px}.m360-logo-hero{width:92%}}
 </style>
+<!-- M360V2:HEAD:BEGIN -->
+<script id="m360v2-flag">
+/* مسار 360 — علامة تفعيل الواجهة الجديدة (تعمل قبل رسم الصفحة لتفادي وميض الواجهة السابقة).
+   التفعيل: فتح الرابط مع ‎?ui=v2 مرة واحدة (يُحفظ الاختيار في هذا المتصفح). الرجوع: ‎?ui=v1 أو زر «الواجهة السابقة».
+   بدون هذا الاختيار لا تُضاف العلامة، فلا يتغيّر أي شيء. */
+(function(){try{
+  var L=window.localStorage,q=String(location.search||'').replace(/^\?/,''),hit=null;
+  if(q){var keep=q.split('&').filter(function(p){var m=/^ui=(v1|v2)$/.exec(p);if(m){hit=m[1];return false;}return !!p;});
+    if(hit){L.setItem('m360_ui',hit);try{history.replaceState(null,'',location.pathname+(keep.length?('?'+keep.join('&')):'')+location.hash);}catch(e){}}}
+  if(L.getItem('m360_ui')==='v2'){var h=document.documentElement;h.setAttribute('data-ui','v2');
+    var s=L.getItem('m360_sb'),w=window.innerWidth||0;if(s==='mini'||(s!=='full'&&w>900&&w<1280))h.setAttribute('data-m2sb','mini');}
+}catch(e){}})();
+</script>
+<style id="m360v2-css">
+/* ============================================================
+   مسار 360 — الواجهة الجديدة · الهيكل وشاشة الدخول (أنماط الصفحات في m360v2-pages.css)
+   ------------------------------------------------------------
+   • كل قاعدة هنا مشروطة بـ html[data-ui="v2"].
+     بدون هذه العلامة لا يُطبَّق أي سطر وتبقى الواجهة الحالية كما هي.
+   • لا تُغيَّر هنا خاصية display للشاشات الأصلية (الدخول/الرئيسية/الأقسام)
+     حتى لا تتعطل قواعد الإظهار والإخفاء الحالية.
+   • المصدر: ui-v2/m360v2.css — لا يُعدَّل داخل index.html مباشرة،
+     بل يُعاد حقنه بسكربت البناء ui-v2/build-v2.sh.
+   ============================================================ */
+
+html[data-ui="v2"]{
+  --m2-sb:252px;--m2-tb:60px;--m2-r:12px;--m2-rs:8px;
+  --m2-bg:#081521;--m2-bg2:#0b1b29;--m2-surface:#0f2130;--m2-surface2:#13283a;--m2-hover:#183149;
+  --m2-line:#1f3a4d;--m2-line2:#2a4a60;--m2-ink:#e8eef3;--m2-ink2:#c3d2dc;--m2-muted:#86a0ae;
+  --m2-gold:#e3a948;--m2-teal:#2dd4bf;--m2-red:#f87171;--m2-green:#34d399;--m2-amber:#fbbf24;--m2-blue:#60a5fa;
+  --m2-teal-s:rgba(45,212,191,.12);--m2-gold-s:rgba(227,169,72,.14);--m2-red-s:rgba(248,113,113,.14);
+  --m2-green-s:rgba(52,211,153,.14);--m2-amber-s:rgba(251,191,36,.14);
+}
+
+/* ╔══════════════════════════════════════════════════════════╗
+   ║ 1) الهيكل: القائمة الجانبية + الشريط العلوي (للشاشة فقط)   ║
+   ╚══════════════════════════════════════════════════════════╝ */
+@media screen{
+
+html[data-ui="v2"] #m2Side,html[data-ui="v2"] #m2Top{direction:rtl;font-family:'Tajawal',sans-serif;font-size:14px;line-height:1.5;color:var(--m2-ink);box-sizing:border-box}
+html[data-ui="v2"][dir="ltr"] #m2Side,html[data-ui="v2"][dir="ltr"] #m2Top{direction:ltr}
+html[data-ui="v2"] #m2Side *,html[data-ui="v2"] #m2Top *{box-sizing:border-box}
+
+html[data-ui="v2"] #m2Side{position:fixed;top:0;bottom:0;right:0;left:auto;width:var(--m2-sb);z-index:1300;display:none;flex-direction:column;
+  background:var(--m2-bg2);border-left:1px solid var(--m2-line);overflow:hidden}
+html[data-ui="v2"][dir="ltr"] #m2Side{right:auto;left:0;border-left:0;border-right:1px solid var(--m2-line)}
+html[data-ui="v2"] #m2Top{position:fixed;top:0;left:0;right:var(--m2-sb);height:var(--m2-tb);z-index:1300;display:none;align-items:center;gap:10px;padding:0 20px;
+  background:var(--m2-bg);border-bottom:1px solid var(--m2-line)}
+html[data-ui="v2"][dir="ltr"] #m2Top{right:0;left:var(--m2-sb)}
+html[data-ui="v2"] #m2Scrim{display:none}
+html[data-ui="v2"] body.authed #m2Side,html[data-ui="v2"] body.authed #m2Top{display:flex}
+
+/* — القائمة الجانبية — */
+html[data-ui="v2"] .m2-brand{height:var(--m2-tb);flex:0 0 var(--m2-tb);display:flex;align-items:center;gap:8px;padding:0 18px;border-bottom:1px solid var(--m2-line);white-space:nowrap;overflow:hidden}
+html[data-ui="v2"] .m2-brand b{font-size:20px;font-weight:800;letter-spacing:.2px;color:var(--m2-ink)}
+html[data-ui="v2"] .m2-b360{background:var(--m2-teal);color:#05202a;border-radius:6px;padding:0 7px;font-size:13px;font-weight:800;line-height:22px;font-family:'IBM Plex Mono',monospace}
+html[data-ui="v2"] .m2-nav{flex:1 1 auto;overflow-y:auto;overflow-x:hidden;padding:6px 10px 14px;scrollbar-width:thin;scrollbar-color:var(--m2-line2) transparent}
+html[data-ui="v2"] .m2-group{font-size:11px;font-weight:700;color:var(--m2-muted);letter-spacing:.4px;padding:14px 10px 6px;white-space:nowrap;overflow:hidden}
+html[data-ui="v2"] .m2-item{display:flex;align-items:center;gap:11px;width:100%;padding:9px 10px;margin:1px 0;border:0;border-radius:var(--m2-rs);background:none;
+  color:var(--m2-ink2);font-family:inherit;font-size:14px;font-weight:500;line-height:1.35;text-align:start;cursor:pointer;white-space:nowrap}
+html[data-ui="v2"] .m2-item:hover{background:var(--m2-hover);color:var(--m2-ink)}
+html[data-ui="v2"] .m2-item.m2-on{background:var(--m2-teal-s);color:var(--m2-teal);font-weight:700}
+html[data-ui="v2"] .m2-item:focus-visible,html[data-ui="v2"] .m2-ib:focus-visible,html[data-ui="v2"] .m2-seg button:focus-visible{outline:2px solid var(--m2-teal);outline-offset:1px}
+html[data-ui="v2"] .m2-item .m2-ic{flex:0 0 auto}
+html[data-ui="v2"] .m2-item .m2-lbl{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+html[data-ui="v2"] .m2-item .m2-cnt{flex:0 0 auto;font-size:11px;font-weight:700;background:var(--m2-red-s);color:var(--m2-red);padding:1px 7px;border-radius:20px;font-family:'IBM Plex Mono',monospace}
+html[data-ui="v2"] .m2-item .m2-cnt:empty{display:none}
+html[data-ui="v2"] .m2-foot{flex:0 0 auto;border-top:1px solid var(--m2-line);padding:8px 10px 10px}
+html[data-ui="v2"] .m2-ver{font-size:11px;color:var(--m2-muted);padding:6px 10px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* — الشريط العلوي — */
+html[data-ui="v2"] .m2-ib{width:38px;height:38px;flex:0 0 38px;border-radius:10px;border:1px solid var(--m2-line);background:var(--m2-surface);color:var(--m2-ink2);display:grid;place-items:center;cursor:pointer;padding:0}
+html[data-ui="v2"] .m2-ib:hover{background:var(--m2-hover);color:var(--m2-ink)}
+/* مسار الصفحة: المجموعة / اسم الصفحة (العنوان الكبير يظهر في رأس الصفحة نفسها كما في النموذج المعتمد) */
+html[data-ui="v2"] .m2-title{display:flex;flex-direction:row-reverse;justify-content:flex-end;align-items:baseline;min-width:0;line-height:1.3;white-space:nowrap;overflow:hidden}
+html[data-ui="v2"] .m2-title b{font-size:14px;font-weight:700;color:var(--m2-ink2);min-width:0;overflow:hidden;text-overflow:ellipsis}
+html[data-ui="v2"] .m2-title small{font-size:12.5px;color:var(--m2-muted);flex:0 0 auto}
+html[data-ui="v2"] .m2-title small:not(:empty)::after{content:'/';margin:0 8px;opacity:.55}
+html[data-ui="v2"] .m2-sp{flex:1 1 auto;min-width:0}
+html[data-ui="v2"] .m2-date{font-size:12.5px;color:var(--m2-muted);white-space:nowrap}
+html[data-ui="v2"] .m2-seg{display:flex;height:38px;flex:0 0 auto;border:1px solid var(--m2-line);border-radius:10px;overflow:hidden;background:var(--m2-surface)}
+html[data-ui="v2"] .m2-seg button{border:0;background:none;padding:0 12px;cursor:pointer;color:var(--m2-muted);font-weight:700;font-size:13px;font-family:inherit}
+html[data-ui="v2"] .m2-seg button.m2-on{background:var(--m2-teal-s);color:var(--m2-teal)}
+html[data-ui="v2"] .m2-me{display:flex;align-items:center;gap:9px;padding:4px 6px;padding-inline-end:12px;border:1px solid var(--m2-line);border-radius:12px;background:var(--m2-surface);min-width:0;max-width:340px}
+html[data-ui="v2"] .m2-me>div:last-child{min-width:0}
+html[data-ui="v2"] .m2-av{width:30px;height:30px;flex:0 0 30px;border-radius:50%;background:linear-gradient(135deg,var(--m2-teal),var(--m2-gold));color:#04131c;display:grid;place-items:center;font-weight:800;font-size:13px;text-transform:uppercase}
+html[data-ui="v2"] .m2-me b{display:block;font-size:13px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-ui="v2"] .m2-me small{display:block;font-size:11px;color:var(--m2-muted);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* — إزاحة شاشات الأقسام لتظهر داخل الهيكل (نوافذها المنبثقة تبقى فوق الهيكل كما هي) — */
+html[data-ui="v2"] body.authed #homeOverlay,
+html[data-ui="v2"] body.authed #soonOverlay,
+html[data-ui="v2"] body.authed #fleetOverlay,
+html[data-ui="v2"] body.authed #umOverlay,
+html[data-ui="v2"] body.authed #empOverlay,
+html[data-ui="v2"] body.authed #itOverlay,
+html[data-ui="v2"] body.authed #monOverlay,
+html[data-ui="v2"] body.authed #ccOverlay,
+html[data-ui="v2"] body.authed #rcOverlay,
+html[data-ui="v2"] body.authed #dashOverlay,
+html[data-ui="v2"] body.authed #mfOverlay,
+html[data-ui="v2"] body.authed #ecOverlay{top:var(--m2-tb);right:var(--m2-sb);bottom:0;left:0}
+html[data-ui="v2"][dir="ltr"] body.authed #homeOverlay,
+html[data-ui="v2"][dir="ltr"] body.authed #soonOverlay,
+html[data-ui="v2"][dir="ltr"] body.authed #fleetOverlay,
+html[data-ui="v2"][dir="ltr"] body.authed #umOverlay,
+html[data-ui="v2"][dir="ltr"] body.authed #empOverlay,
+html[data-ui="v2"][dir="ltr"] body.authed #itOverlay,
+html[data-ui="v2"][dir="ltr"] body.authed #monOverlay,
+html[data-ui="v2"][dir="ltr"] body.authed #ccOverlay,
+html[data-ui="v2"][dir="ltr"] body.authed #rcOverlay,
+html[data-ui="v2"][dir="ltr"] body.authed #dashOverlay,
+html[data-ui="v2"][dir="ltr"] body.authed #mfOverlay,
+html[data-ui="v2"][dir="ltr"] body.authed #ecOverlay{right:0;left:var(--m2-sb)}
+
+/* — قسم الصرّاف الآلي (#app في التدفق العادي) — */
+/* الإزاحة العلوية بحشوة على body (لا بهامش على #app) حتى لا ينهار الهامش ويظهر شريط تمرير */
+html[data-ui="v2"] body.authed{padding-top:var(--m2-tb)}
+html[data-ui="v2"] body.authed #app{margin-top:0;margin-right:var(--m2-sb);margin-left:0;height:calc(100vh - var(--m2-tb))}
+html[data-ui="v2"][dir="ltr"] body.authed #app{margin-right:0;margin-left:var(--m2-sb)}
+html[data-ui="v2"] body.authed #map{height:calc(100vh - var(--m2-tb))}
+html[data-ui="v2"] body.authed #backToHome{top:calc(var(--m2-tb) + 12px)}
+
+/* — القائمة المطوية (سطح المكتب فقط) — */
+@media (min-width:901px){
+  html[data-ui="v2"][data-m2sb="mini"]{--m2-sb:68px}
+  html[data-ui="v2"][data-m2sb="mini"] .m2-brand{padding:0;justify-content:center}
+  html[data-ui="v2"][data-m2sb="mini"] .m2-brand b,
+  html[data-ui="v2"][data-m2sb="mini"] .m2-lbl,
+  html[data-ui="v2"][data-m2sb="mini"] .m2-cnt,
+  html[data-ui="v2"][data-m2sb="mini"] .m2-ver{display:none}
+  html[data-ui="v2"][data-m2sb="mini"] .m2-group{height:1px;padding:0;margin:9px 12px;background:var(--m2-line);font-size:0}
+  html[data-ui="v2"][data-m2sb="mini"] .m2-group:first-child{display:none}
+  html[data-ui="v2"][data-m2sb="mini"] .m2-item{justify-content:center;padding:10px 0}
+  html[data-ui="v2"][data-m2sb="mini"] .m2-nav{padding:8px 10px 14px}
+}
+
+/* — الشاشات الصغيرة: القائمة تصبح دُرجًا منزلقًا — */
+@media (max-width:900px){
+  html[data-ui="v2"],html[data-ui="v2"][data-m2sb]{--m2-sb:0px}
+  html[data-ui="v2"] #m2Side{width:276px;max-width:86vw;z-index:4900;transform:translateX(105%);transition:transform .2s ease}
+  html[data-ui="v2"][dir="ltr"] #m2Side{transform:translateX(-105%)}
+  html[data-ui="v2"].m2-nav-open #m2Side{transform:none;box-shadow:0 0 44px rgba(0,0,0,.55)}
+  html[data-ui="v2"].m2-nav-open body.authed #m2Scrim{display:block;position:fixed;inset:0;z-index:4890;background:rgba(3,10,16,.6)}
+  html[data-ui="v2"] #m2Top{padding:0 12px;gap:8px}
+  html[data-ui="v2"] .m2-date{display:none}
+  html[data-ui="v2"] .m2-me{padding:3px;border-radius:50%;max-width:none}
+  html[data-ui="v2"] .m2-me>div:last-child{display:none}
+  html[data-ui="v2"] body.authed #app{height:auto;min-height:calc(100vh - var(--m2-tb))}
+  html[data-ui="v2"] body.authed #map{height:58vh}
+}
+@media (max-width:420px){
+  html[data-ui="v2"] .m2-title small{display:none}
+  html[data-ui="v2"] .m2-seg button{padding:0 9px}
+}
+
+} /* نهاية @media screen */
+
+/* عند الطباعة: يختفي الهيكل وتعود الصفحات كما كانت تُطبع */
+@media print{
+  html[data-ui="v2"] #m2Side,html[data-ui="v2"] #m2Top,html[data-ui="v2"] #m2Scrim{display:none!important}
+}
+
+/* ╔══════════════════════════════════════════════════════════╗
+   ║ 3) شاشة الدخول الجديدة (نفس الحقول والمنطق — شكل فقط)     ║
+   ╚══════════════════════════════════════════════════════════╝ */
+html[data-ui="v2"] #loginOverlay{background:var(--m2-bg);padding:0;align-items:stretch;justify-content:flex-start}
+html[data-ui="v2"] #loginOverlay .m360-top{position:absolute;top:0;left:0;right:auto;width:auto;padding:20px 26px;z-index:3;background:none;border:0}
+html[data-ui="v2"][dir="ltr"] #loginOverlay .m360-top{left:auto;right:0}
+html[data-ui="v2"] #loginOverlay .m360-top .m360-brand,
+html[data-ui="v2"] #loginOverlay .m360-top .m360-nav{display:none}
+html[data-ui="v2"] #loginOverlay .m360-net{display:none}
+html[data-ui="v2"] #loginOverlay .m360-main{flex:1 1 auto;width:100%;max-width:none;min-height:100vh;margin:0;padding:0;display:grid;grid-template-columns:1.1fr 1fr;gap:0;align-items:stretch;position:relative}
+html[data-ui="v2"] #loginOverlay .m360-hero{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;text-align:start;min-height:100vh;margin:0;padding:48px;max-width:none;
+  background:radial-gradient(circle at 30% 20%,#123a4f 0,#081521 60%);border-left:1px solid var(--m2-line)}
+html[data-ui="v2"][dir="ltr"] #loginOverlay .m360-hero{border-left:0;border-right:1px solid var(--m2-line)}
+html[data-ui="v2"] #loginOverlay .m360-hero::after{content:'';position:absolute;inset:0;pointer-events:none;opacity:.5;
+  background-image:linear-gradient(rgba(45,212,191,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(45,212,191,.05) 1px,transparent 1px);background-size:44px 44px;
+  -webkit-mask-image:radial-gradient(circle at 30% 20%,#000 0,transparent 70%);mask-image:radial-gradient(circle at 30% 20%,#000 0,transparent 70%)}
+html[data-ui="v2"] #loginOverlay .m360-hero>*{position:relative;z-index:1}
+html[data-ui="v2"] #loginOverlay .m360-lockup{margin:0;padding:0}
+html[data-ui="v2"] #loginOverlay .m360-logo-hero{display:block;width:320px;max-width:100%;height:auto;border-radius:14px}
+html[data-ui="v2"] #loginOverlay .m360-h1{font-size:30px;line-height:1.45;font-weight:800;margin:auto 0 12px;max-width:640px;color:#e8eef3}
+html[data-ui="v2"] #loginOverlay .m360-lead{color:#9fb6c3;max-width:580px;margin:0;font-size:15px;line-height:1.85}
+html[data-ui="v2"] #loginOverlay .m360-pills{display:flex;gap:10px;flex-wrap:wrap;margin:22px 0 0;justify-content:flex-start}
+html[data-ui="v2"] #loginOverlay .m360-pill{border:1px solid #24465c;border-radius:20px;padding:5px 12px;font-size:12.5px;color:#cde0ea;background:rgba(255,255,255,.03)}
+html[data-ui="v2"] #loginOverlay .m360-foot{margin:26px 0 0;color:#6f8a99;font-size:12px;text-align:start}
+
+html[data-ui="v2"] #loginOverlay .m360-card{align-self:center;justify-self:center;width:min(400px,calc(100% - 48px));max-width:none;margin:84px 0 40px;padding:0;
+  background:none;border:0;border-radius:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+html[data-ui="v2"] #loginOverlay .m360-card::before,html[data-ui="v2"] #loginOverlay .m360-card::after{display:none}
+html[data-ui="v2"] #loginOverlay .m360-card-h h2{font-size:24px;font-weight:800;margin:0;color:var(--m2-ink)}
+html[data-ui="v2"] #loginOverlay .m360-card .sub{color:var(--m2-muted);font-size:13.5px;margin:4px 0 20px}
+html[data-ui="v2"] #loginOverlay .m360-card>label{font-size:12.5px;font-weight:600;color:var(--m2-ink2);margin:14px 2px 6px}
+html[data-ui="v2"] #loginOverlay .m360-input input{height:46px;background:var(--m2-surface);border:1px solid var(--m2-line);border-radius:10px;color:var(--m2-ink);font-size:15px}
+html[data-ui="v2"] #loginOverlay .m360-input input:focus{border-color:var(--m2-teal);box-shadow:0 0 0 3px var(--m2-teal-s);outline:none}
+html[data-ui="v2"] #loginOverlay .m360-btn{height:46px;margin-top:18px;border-radius:10px;background:var(--m2-teal);color:#04202a;font-weight:800;font-size:15px;box-shadow:none}
+html[data-ui="v2"] #loginOverlay .m360-btn:hover{filter:brightness(1.07)}
+html[data-ui="v2"] #loginOverlay .m360-card-foot{color:var(--m2-muted);font-size:12px;line-height:1.7;border-top:1px solid var(--m2-line);margin-top:20px;padding-top:14px}
+
+@media (max-width:900px){
+  html[data-ui="v2"] #loginOverlay .m360-top{position:static;width:100%;padding:14px 18px;display:flex;justify-content:flex-end}
+  html[data-ui="v2"] #loginOverlay .m360-main{grid-template-columns:1fr;min-height:0}
+  html[data-ui="v2"] #loginOverlay .m360-hero{min-height:0;padding:22px 20px 24px;border:0;border-bottom:1px solid var(--m2-line);order:2}
+  html[data-ui="v2"] #loginOverlay .m360-logo-hero{width:200px}
+  html[data-ui="v2"] #loginOverlay .m360-h1{font-size:19px;margin:16px 0 8px}
+  html[data-ui="v2"] #loginOverlay .m360-lead{font-size:13.5px}
+  html[data-ui="v2"] #loginOverlay .m360-card{order:1;margin:8px 0 26px;width:min(420px,calc(100% - 36px))}
+}
+
+/* أداة «فحص صلاحياتي» الموجودة في النظام (للمشرف العام): زرّها العائم يُخفى ويُستدعى من بند في أسفل القائمة،
+   ولوحتها تُفتح بجوار القائمة. الأداة نفسها ومنطقها لم يتغيّرا. */
+html[data-ui="v2"] #permDbgBtn{display:none!important}
+@media screen{
+  html[data-ui="v2"] body.authed #permDbgPanel{bottom:14px!important;left:auto!important;right:calc(var(--m2-sb) + 14px)!important;max-width:min(340px,calc(100vw - 28px))!important}
+  html[data-ui="v2"][dir="ltr"] body.authed #permDbgPanel{right:auto!important;left:calc(var(--m2-sb) + 14px)!important}
+}
+
+/* ============================================================
+   مسار 360 — الواجهة الجديدة · أنماط الصفحات (بشكل النموذج الأولي المعتمد)
+   ------------------------------------------------------------
+   • كل قاعدة هنا مشروطة بـ html[data-ui="v2"]؛ بدون العلامة لا يُطبَّق أي سطر.
+   • شكل فقط: لا يُخفى هنا أي زر وظيفي. الأزرار المخفية هي أزرار «رجوع للأقسام / الرئيسية / خروج»
+     المكررة داخل الأقسام، وكلها موجودة في القائمة الجانبية الجديدة (الرئيسية · تسجيل الخروج).
+   • لا تُغيَّر خاصية display لشاشات الأقسام نفسها حتى لا تتعطل قواعد إظهارها وإخفائها.
+   • المصدر: ui-v2/m360v2-pages.css — يُحقن في index.html بسكربت البناء بعد m360v2.css.
+   ============================================================ */
+
+html[data-ui="v2"]{
+  --m2-violet:#a78bfa;--m2-blue-s:rgba(96,165,250,.14);--m2-violet-s:rgba(167,139,250,.14);
+  --m2-grid:rgba(134,160,174,.14);--m2-map-land:#123047;--m2-map-line:#2a5571;
+  /* ألوان النظام الأساسية تُضبط على درجات النموذج المعتمد (نفس العائلة اللونية) فتتوحّد كل الأقسام */
+  --bg:#081521;--panel:#0f2130;--panel2:#13283a;--line:#1f3a4d;--muted:#86a0ae;
+}
+
+/* ╔══════════════════════════════════════════════════════════╗
+   ║ 1) مكوّنات مشتركة: رأس الصفحة · الشبكة · البطاقة · المؤشر  ║
+   ╚══════════════════════════════════════════════════════════╝ */
+html[data-ui="v2"] .m2-page{direction:rtl;width:100%;max-width:1560px;margin:0 auto;padding:22px 24px 40px;font-family:'Tajawal',sans-serif;font-size:14px;line-height:1.55;color:var(--m2-ink)}
+html[data-ui="v2"][dir="ltr"] .m2-page{direction:ltr}
+html[data-ui="v2"] .m2-page *,html[data-ui="v2"] #m2Dash *,html[data-ui="v2"] #m2DashPh *,html[data-ui="v2"] #m2DashMore *{box-sizing:border-box}
+html[data-ui="v2"] .m2-page button,html[data-ui="v2"] #m2Dash button,html[data-ui="v2"] #m2Dash select{font-family:inherit}
+
+html[data-ui="v2"] .m2-ph{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+html[data-ui="v2"] .m2-ph h1,html[data-ui="v2"] .m2-pht h1{font-size:23px;font-weight:800;margin:0;line-height:1.4;color:var(--m2-ink)}
+html[data-ui="v2"] .m2-ph p,html[data-ui="v2"] .m2-pht p{margin:3px 0 0;color:var(--m2-muted);font-size:14px}
+html[data-ui="v2"] .m2-crumb{font-size:12px;color:var(--m2-muted);margin-bottom:2px}
+html[data-ui="v2"] .m2-acts{margin-inline-start:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+html[data-ui="v2"] .m2-upd{font-size:12px;color:var(--m2-muted);white-space:nowrap}
+html[data-ui="v2"] .m2-upd b{color:var(--m2-ink2);font-variant-numeric:tabular-nums}
+
+html[data-ui="v2"] .m2-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--m2-line);background:var(--m2-surface);color:var(--m2-ink);font-weight:600;font-size:13px;line-height:1;cursor:pointer;white-space:nowrap}
+html[data-ui="v2"] .m2-btn:hover{background:var(--m2-hover)}
+html[data-ui="v2"] .m2-btn[disabled]{opacity:.55;cursor:default}
+html[data-ui="v2"] .m2-btn.m2-pri{background:var(--m2-teal);border-color:var(--m2-teal);color:#04202a;font-weight:700}
+html[data-ui="v2"] .m2-btn.m2-pri:hover{filter:brightness(1.08)}
+html[data-ui="v2"] .m2-btn.m2-sm{height:30px;padding:0 11px;font-size:12px;border-radius:8px}
+html[data-ui="v2"] .m2-btn:focus-visible,html[data-ui="v2"] .m2-chip:focus-visible,html[data-ui="v2"] .m2-mod:focus-visible,html[data-ui="v2"] .m2-li:focus-visible,html[data-ui="v2"] .m2-kpi:focus-visible,html[data-ui="v2"] [role="button"]:focus-visible{outline:2px solid var(--m2-teal);outline-offset:2px}
+
+html[data-ui="v2"] .m2-g{display:grid;gap:16px;align-items:stretch}
+html[data-ui="v2"] .m2-g2{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+html[data-ui="v2"] .m2-g3{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+html[data-ui="v2"] .m2-g4{grid-template-columns:repeat(auto-fit,minmax(224px,1fr))}
+html[data-ui="v2"] .m2-g6{grid-template-columns:repeat(6,minmax(0,1fr))}
+html[data-ui="v2"] .m2-gmain{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+html[data-ui="v2"] .m2-side{align-content:start}
+html[data-ui="v2"] .m2-mb{margin-bottom:16px}
+
+html[data-ui="v2"] .m2-card{background:var(--m2-surface);border:1px solid var(--m2-line);border-radius:var(--m2-r);padding:16px 18px;min-width:0}
+html[data-ui="v2"] .m2-ch{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;margin-bottom:12px}
+html[data-ui="v2"] .m2-ch h3{margin:0;font-size:15px;font-weight:700;line-height:1.5;color:var(--m2-ink)}
+html[data-ui="v2"] .m2-sub{color:var(--m2-muted);font-size:12px}
+html[data-ui="v2"] .m2-sub b{color:var(--m2-ink2);font-weight:700}
+html[data-ui="v2"] .m2-r{margin-inline-start:auto;display:flex;align-items:center;gap:8px}
+
+/* — بطاقة المؤشر: عنوان · قيمة · سطر حالة · خط بياني — */
+html[data-ui="v2"] .m2-kpi{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;width:100%;min-height:136px;text-align:start;color:inherit;font-size:14px;line-height:1.55}
+html[data-ui="v2"] button.m2-kpi,html[data-ui="v2"] .m2-kpi.m2-click{cursor:pointer}
+html[data-ui="v2"] button.m2-kpi:hover,html[data-ui="v2"] .m2-kpi.m2-click:hover{border-color:var(--m2-line2);background:var(--m2-surface2)}
+html[data-ui="v2"] .m2-kl{font-size:12.5px;color:var(--m2-muted);display:flex;align-items:center;gap:7px}
+html[data-ui="v2"] .m2-kl .m2-ic{color:var(--m2-teal);flex:0 0 auto}
+html[data-ui="v2"] .m2-kv{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;font-size:27px;font-weight:800;margin:5px 0 1px;letter-spacing:-.3px;line-height:1.25;font-variant-numeric:tabular-nums;color:var(--m2-ink)}
+html[data-ui="v2"] .m2-kv small{font-size:14px;color:var(--m2-muted);font-weight:600;letter-spacing:0}
+html[data-ui="v2"] .m2-kvs{font-size:21px;letter-spacing:0}
+html[data-ui="v2"] .m2-dl{font-size:12px;font-weight:700;display:flex;gap:2px 5px;align-items:baseline;flex-wrap:wrap;color:var(--m2-ink2);font-variant-numeric:tabular-nums}
+html[data-ui="v2"] .m2-dl span{font-weight:500;color:var(--m2-muted)}
+html[data-ui="v2"] .m2-dl.m2-ok{color:var(--m2-green)}
+html[data-ui="v2"] .m2-dl.m2-warn{color:var(--m2-amber)}
+html[data-ui="v2"] .m2-dl.m2-bad{color:var(--m2-red)}
+html[data-ui="v2"] .m2-dl.m2-ok span:only-child{color:var(--m2-green);font-weight:700}
+html[data-ui="v2"] .m2-ks{font-size:12px;color:var(--m2-muted);display:flex;gap:4px 12px;align-items:center;flex-wrap:wrap;margin-top:2px}
+html[data-ui="v2"] .m2-pair{display:inline-flex;gap:5px;align-items:baseline;white-space:nowrap}
+html[data-ui="v2"] .m2-pair b{font-weight:700;color:var(--m2-ink2);font-variant-numeric:tabular-nums}
+html[data-ui="v2"] .m2-pair b.m2-ok{color:var(--m2-green)}
+html[data-ui="v2"] .m2-pair b.m2-warn{color:var(--m2-amber)}
+html[data-ui="v2"] .m2-pair b.m2-bad{color:var(--m2-red)}
+html[data-ui="v2"] .m2-spark{margin-top:auto;padding-top:10px;line-height:0}
+html[data-ui="v2"] .m2-spark svg{display:block;width:100%;height:30px}
+html[data-ui="v2"] .m2-kpi.m2-load .m2-kv,html[data-ui="v2"] .m2-kpi.m2-err .m2-kv{color:var(--m2-muted)}
+
+/* — قوائم: سطر بأيقونة ونص ووسم — */
+html[data-ui="v2"] .m2-list{display:flex;flex-direction:column}
+html[data-ui="v2"] .m2-li{display:flex;align-items:center;gap:10px;width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--m2-line);padding:10px 4px;color:var(--m2-ink);font-size:13.5px;line-height:1.5;cursor:pointer;min-width:0}
+html[data-ui="v2"] .m2-li:last-child{border-bottom:0}
+html[data-ui="v2"] .m2-li:hover{background:var(--m2-hover);border-radius:8px}
+html[data-ui="v2"] .m2-lic{width:34px;height:34px;flex:0 0 34px;border-radius:9px;display:grid;place-items:center;background:var(--m2-teal-s);color:var(--m2-teal)}
+html[data-ui="v2"] .m2-lic.m2-bad{background:var(--m2-red-s);color:var(--m2-red)}
+html[data-ui="v2"] .m2-lic.m2-warn{background:var(--m2-amber-s);color:var(--m2-amber)}
+html[data-ui="v2"] .m2-lt{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+html[data-ui="v2"] .m2-lt b{font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-ui="v2"] .m2-lt small{font-size:12px;color:var(--m2-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-ui="v2"] .m2-an{flex:0 0 auto;font-weight:800;font-size:14px;font-variant-numeric:tabular-nums;color:var(--m2-ink)}
+html[data-ui="v2"] .m2-empty{display:flex;align-items:center;gap:10px;color:var(--m2-muted);font-size:13px;padding:8px 2px}
+html[data-ui="v2"] .m2-empty .m2-ic{color:var(--m2-green);flex:0 0 auto}
+
+html[data-ui="v2"] .m2-badge{display:inline-flex;align-items:center;flex:0 0 auto;font-size:11.5px;font-weight:700;line-height:1.6;padding:1px 9px;border-radius:20px;white-space:nowrap;background:var(--m2-hover);color:var(--m2-ink2)}
+html[data-ui="v2"] .m2-b-green{background:var(--m2-green-s);color:var(--m2-green)}
+html[data-ui="v2"] .m2-b-amber{background:var(--m2-amber-s);color:var(--m2-amber)}
+html[data-ui="v2"] .m2-b-red{background:var(--m2-red-s);color:var(--m2-red)}
+html[data-ui="v2"] .m2-b-blue{background:var(--m2-blue-s);color:var(--m2-blue)}
+html[data-ui="v2"] .m2-tag{font-size:11.5px;font-weight:700;padding:1px 9px;border-radius:20px;font-variant-numeric:tabular-nums}
+html[data-ui="v2"] .m2-t-gold{background:var(--m2-gold-s);color:var(--m2-gold)}
+
+/* — خط زمني — */
+html[data-ui="v2"] .m2-tl{position:relative;padding-inline-start:22px}
+html[data-ui="v2"] .m2-tl::before{content:'';position:absolute;top:8px;bottom:8px;inset-inline-start:5px;width:2px;background:var(--m2-line)}
+html[data-ui="v2"] .m2-st{position:relative;padding-bottom:13px}
+html[data-ui="v2"] .m2-st:last-child{padding-bottom:0}
+html[data-ui="v2"] .m2-st::before{content:'';position:absolute;top:5px;inset-inline-start:-22px;width:12px;height:12px;border-radius:50%;box-sizing:border-box;background:var(--m2-surface);border:2px solid var(--m2-line2)}
+html[data-ui="v2"] .m2-st.m2-done::before{border-color:var(--m2-teal)}
+html[data-ui="v2"] .m2-st b{display:block;font-size:13.5px;font-weight:600;line-height:1.5}
+html[data-ui="v2"] .m2-st small{display:block;font-size:12px;color:var(--m2-muted);line-height:1.6;overflow-wrap:anywhere}
+
+/* — الرسوم — */
+html[data-ui="v2"] .m2-chart{display:block;width:100%;height:auto;overflow:visible}
+html[data-ui="v2"] .m2-chart text{font-size:11px;fill:var(--m2-muted);font-family:'IBM Plex Mono','Tajawal',sans-serif}
+html[data-ui="v2"] .m2-nodata{display:grid;place-items:center;min-height:120px;color:var(--m2-muted);font-size:13px;text-align:center;padding:10px}
+html[data-ui="v2"] .m2-note{margin:8px 0 0;font-size:11.5px;color:var(--m2-muted);line-height:1.7}
+html[data-ui="v2"] .m2-legend{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:12px;color:var(--m2-ink2);margin-top:8px}
+html[data-ui="v2"] .m2-legend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+html[data-ui="v2"] .m2-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;flex:0 0 auto}
+html[data-ui="v2"] .m2-hbars{display:flex;flex-direction:column;gap:10px}
+html[data-ui="v2"] .m2-hb{display:grid;grid-template-columns:minmax(58px,92px) minmax(0,1fr) auto;align-items:center;gap:10px;font-size:13px;border-radius:6px}
+html[data-ui="v2"] .m2-hb[data-pick]{cursor:pointer}
+html[data-ui="v2"] .m2-hb[data-pick]:hover .m2-hbn{color:var(--m2-teal)}
+html[data-ui="v2"] .m2-hbn{color:var(--m2-ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-ui="v2"] .m2-pb{height:8px;border-radius:8px;background:var(--m2-hover);overflow:hidden}
+html[data-ui="v2"] .m2-pb i{display:block;height:100%;border-radius:8px}
+html[data-ui="v2"] .m2-hbv{font-weight:700;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:42px;text-align:end;line-height:1.35}
+html[data-ui="v2"] .m2-hbv small{display:block;font-weight:500;font-size:11px;color:var(--m2-muted)}
+html[data-ui="v2"] .m2-hbars.m2-wide .m2-hb{grid-template-columns:minmax(70px,148px) minmax(0,1fr) auto}
+html[data-ui="v2"] .m2-gwrap{display:grid;place-items:center;margin-bottom:12px}
+html[data-ui="v2"] .m2-donut{display:flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap}
+html[data-ui="v2"] .m2-dlist{flex:1 1 150px;min-width:0;display:flex;flex-direction:column;gap:2px}
+html[data-ui="v2"] .m2-drow{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;padding:5px 7px;border-radius:7px;cursor:pointer}
+html[data-ui="v2"] .m2-drow:hover{background:var(--m2-hover)}
+html[data-ui="v2"] .m2-drow span{display:inline-flex;align-items:center;gap:8px;min-width:0;color:var(--m2-ink2)}
+html[data-ui="v2"] .m2-drow i{display:inline-block;width:10px;height:10px;border-radius:3px;flex:0 0 auto}
+html[data-ui="v2"] .m2-mapwrap{max-width:620px;margin:0 auto}
+html[data-ui="v2"] .m2-map{display:block;width:100%;height:auto}
+html[data-ui="v2"] .m2-map text{font-family:'Tajawal',sans-serif}
+html[data-ui="v2"] .m2-pin{cursor:pointer;outline:none}
+html[data-ui="v2"] .m2-pin:hover .m2-po,html[data-ui="v2"] .m2-pin:focus-visible .m2-po{fill-opacity:.55;stroke-width:3}
+
+/* — جدول — */
+html[data-ui="v2"] .m2-tw{overflow:auto}
+html[data-ui="v2"] .m2-tbl{width:100%;border-collapse:collapse;font-size:13px}
+html[data-ui="v2"] .m2-tbl th{font-size:11.5px;color:var(--m2-muted);font-weight:700;text-align:start;padding:8px 10px;background:var(--m2-surface2);white-space:nowrap;border:0}
+html[data-ui="v2"] .m2-tbl th:first-child{border-start-start-radius:8px;border-end-start-radius:8px}
+html[data-ui="v2"] .m2-tbl th:last-child{border-start-end-radius:8px;border-end-end-radius:8px}
+html[data-ui="v2"] .m2-tbl td{padding:9px 10px;border:0;border-bottom:1px solid var(--m2-line);text-align:start}
+html[data-ui="v2"] .m2-tbl tbody tr:last-child td{border-bottom:0}
+html[data-ui="v2"] .m2-tbl tbody tr[role="button"]{cursor:pointer}
+html[data-ui="v2"] .m2-tbl tbody tr:hover td{background:var(--m2-hover)}
+html[data-ui="v2"] .m2-tbl td:first-child b{white-space:nowrap}
+html[data-ui="v2"] .m2-num{font-variant-numeric:tabular-nums}
+html[data-ui="v2"] .m2-mutetxt{color:var(--m2-muted)}
+
+/* — شريط الأدوات والشرائح — */
+html[data-ui="v2"] .m2-toolbar{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;margin-bottom:16px}
+html[data-ui="v2"] .m2-chips{display:flex;gap:6px;flex-wrap:wrap}
+html[data-ui="v2"] .m2-chip{height:32px;padding:0 13px;border-radius:20px;border:1px solid var(--m2-line);background:var(--m2-surface);color:var(--m2-ink2);font-size:12.5px;font-weight:600;line-height:1;cursor:pointer;white-space:nowrap}
+html[data-ui="v2"] .m2-chip:hover{background:var(--m2-hover)}
+html[data-ui="v2"] .m2-chip.m2-on{background:var(--m2-teal-s);border-color:var(--m2-teal);color:var(--m2-teal);font-weight:700}
+html[data-ui="v2"] .m2-scope,html[data-ui="v2"] .m2-selw{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px;border-radius:20px;background:var(--m2-surface2);color:var(--m2-ink2);font-size:12.5px;white-space:nowrap;border:1px solid transparent}
+html[data-ui="v2"] .m2-scope .m2-ic,html[data-ui="v2"] .m2-selw .m2-ic{color:var(--m2-muted);flex:0 0 auto}
+html[data-ui="v2"] .m2-selw{background:var(--m2-surface);border-color:var(--m2-line);cursor:pointer}
+html[data-ui="v2"] .m2-selw:hover{background:var(--m2-hover)}
+html[data-ui="v2"] .m2-selw::after{content:'▾';font-size:10px;color:var(--m2-muted)}
+html[data-ui="v2"] .m2-selw select{-webkit-appearance:none;appearance:none;border:0;background:none;color:inherit;font-size:12.5px;font-weight:600;outline:0;cursor:pointer;max-width:190px;padding:0;margin:0;height:30px}
+html[data-ui="v2"] .m2-selw select option{background:#0f2130;color:#e8eef3}
+html[data-ui="v2"] .m2-tsp{flex:1 1 auto}
+html[data-ui="v2"] .m2-sech{display:flex;align-items:baseline;gap:6px 12px;flex-wrap:wrap;margin:28px 0 14px;padding-top:20px;border-top:1px solid var(--m2-line)}
+html[data-ui="v2"] .m2-sech h2{margin:0;font-size:17px;font-weight:800;color:var(--m2-ink)}
+html[data-ui="v2"] .m2-sech span{font-size:12.5px;color:var(--m2-muted)}
+
+/* ╔══════════════════════════════════════════════════════════╗
+   ║ 2) الصفحة الرئيسية (داخل #homeOverlay)                    ║
+   ╚══════════════════════════════════════════════════════════╝ */
+html[data-ui="v2"] #homeOverlay{background:var(--m2-bg);flex-direction:column;align-items:stretch;justify-content:flex-start;overflow:auto;padding:0}
+/* محتوى الرئيسية السابق يبقى في الصفحة (تُقرأ منه الأقسام المسموحة) لكنه لا يُعرض */
+html[data-ui="v2"] #homeOverlay>.home-top,
+html[data-ui="v2"] #homeOverlay>.home-body,
+html[data-ui="v2"] #homeOverlay>.home-foot{display:none!important}
+
+html[data-ui="v2"] #m2Kpis:empty{display:none}
+html[data-ui="v2"] #m2Mods{grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:10px}
+html[data-ui="v2"] .m2-mod{display:flex;gap:12px;align-items:center;width:100%;text-align:start;background:var(--m2-surface2);border:1px solid var(--m2-line);border-radius:10px;padding:11px 12px;color:inherit;cursor:pointer;min-width:0}
+html[data-ui="v2"] .m2-mod:hover{border-color:var(--m2-teal);background:var(--m2-hover)}
+html[data-ui="v2"] .m2-mi{width:38px;height:38px;flex:0 0 38px;border-radius:10px;background:var(--m2-teal-s);color:var(--m2-teal);display:grid;place-items:center}
+html[data-ui="v2"] .m2-mod>div:last-child{min-width:0}
+html[data-ui="v2"] .m2-mod b{display:block;font-size:13.5px;font-weight:700;line-height:1.5;color:var(--m2-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-ui="v2"] .m2-mod small{display:block;font-size:12px;color:var(--m2-muted);line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-ui="v2"] .m2-mod small:empty{display:none}
+html[data-ui="v2"] .m2-mod small b{display:inline;font-size:12.5px;color:var(--m2-ink2);font-variant-numeric:tabular-nums}
+html[data-ui="v2"] .m2-en{font-family:'IBM Plex Mono',monospace;font-size:10.5px;letter-spacing:.5px}
+html[data-ui="v2"] #m2Br[data-go]{cursor:pointer}
+html[data-ui="v2"] .m2-homefoot{margin-top:24px;text-align:center;color:var(--m2-muted);font-size:12px}
+
+@media screen{
+/* ╔══════════════════════════════════════════════════════════╗
+   ║ 3) لوحة الإدارة التنفيذية (داخل شاشة الداشبورد الحالية)    ║
+   ╚══════════════════════════════════════════════════════════╝ */
+html[data-ui="v2"] body.authed #dashOverlay{background:var(--m2-bg);-webkit-backdrop-filter:none;backdrop-filter:none;padding:22px 24px 40px}
+html[data-ui="v2"] body.authed #dashOverlay .dash-card{display:flex;flex-direction:column;max-width:1512px;background:none;border:0;border-radius:0;padding:0;font-family:'Tajawal',sans-serif;font-size:14px;line-height:1.55;color:var(--m2-ink)}
+/* الترتيب المعروض: الرأس ← اللوحة الجديدة ← «التفاصيل والتقارير» ← الفلاتر ← المؤشرات العامة ← بقية الأقسام كما هي */
+html[data-ui="v2"] body.authed #dashOverlay .dash-card>*{order:5}
+html[data-ui="v2"] body.authed #dashOverlay .dash-card>.dash-head{order:0}
+html[data-ui="v2"] body.authed #dashOverlay #m2Dash{order:1}
+html[data-ui="v2"] body.authed #dashOverlay #m2DashMore{order:2}
+html[data-ui="v2"] body.authed #dashOverlay .dash-card>.dash-controls{order:3}
+html[data-ui="v2"] body.authed #dashOverlay #dashTop{order:4}
+
+html[data-ui="v2"] body.authed #dashOverlay .dash-head{align-items:flex-end;justify-content:flex-start;gap:14px;flex-wrap:wrap;border-bottom:0;padding-bottom:0;margin-bottom:18px}
+html[data-ui="v2"] body.authed #dashOverlay .dash-head>h2{display:none!important}
+html[data-ui="v2"] body.authed #dashOverlay .dash-head>div:last-child{margin-inline-start:auto;flex-wrap:wrap}
+html[data-ui="v2"] body.authed #dashOverlay .dash-head button{display:inline-flex;align-items:center;height:36px;border-radius:10px;background:var(--m2-surface);border:1px solid var(--m2-line);color:var(--m2-ink);font-weight:600;font-size:13px;white-space:nowrap}
+html[data-ui="v2"] body.authed #dashOverlay .dash-head button:hover{background:var(--m2-hover)}
+html[data-ui="v2"] #m2Dash{direction:rtl;min-width:0}
+html[data-ui="v2"][dir="ltr"] #m2Dash{direction:ltr}
+
+/* الفلاتر الحالية في شريط واحد */
+html[data-ui="v2"] body.authed #dashOverlay .dash-controls{background:var(--m2-surface);border:1px solid var(--m2-line);border-radius:var(--m2-r);padding:12px 14px;margin-bottom:16px;gap:8px 10px;font-size:12.5px}
+html[data-ui="v2"] body.authed #dashOverlay .dash-controls select,
+html[data-ui="v2"] body.authed #dashOverlay .dash-controls input{height:36px;border-radius:10px!important;box-sizing:border-box}
+html[data-ui="v2"] body.authed #dashOverlay .dash-controls .btn{display:inline-flex;align-items:center;height:36px;border-radius:10px;white-space:nowrap}
+/* المؤشرات العامة الحالية بشكل بطاقات المؤشر (العنوان فوق القيمة) */
+html[data-ui="v2"] body.authed #dashOverlay .dash-stats{gap:16px;margin-bottom:6px}
+html[data-ui="v2"] body.authed #dashOverlay .dash-stats .stat{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:4px;background:var(--m2-surface);border:1px solid var(--m2-line);border-radius:var(--m2-r);padding:14px 18px;text-align:start}
+html[data-ui="v2"] body.authed #dashOverlay .dash-stats .stat .v{font-family:inherit;font-size:27px;font-weight:800;line-height:1.25;font-variant-numeric:tabular-nums}
+html[data-ui="v2"] body.authed #dashOverlay .dash-stats .stat .l{font-size:12.5px;margin:0}
+/* عناوين الأقسام الحالية ومحتواها كبطاقات */
+html[data-ui="v2"] body.authed #dashOverlay .dash-card>.dash-h{font-size:15px;font-weight:700;color:var(--m2-ink);border-top:0;margin:22px 0 10px;padding-top:0}
+html[data-ui="v2"] body.authed #dashOverlay .dash-card>[id$="Wrap"],
+html[data-ui="v2"] body.authed #dashOverlay #dashFleetWidget,
+html[data-ui="v2"] body.authed #dashOverlay #dashArchive{background:var(--m2-surface);border:1px solid var(--m2-line);border-radius:var(--m2-r);padding:14px 16px;overflow:auto;min-width:0}
+html[data-ui="v2"] body.authed #dashOverlay .dash-card>[id$="Wrap"]:empty,
+html[data-ui="v2"] body.authed #dashOverlay #dashFleetWidget:empty,
+html[data-ui="v2"] body.authed #dashOverlay #dashArchive:empty{display:none}
+
+/* ╔══════════════════════════════════════════════════════════╗
+   ║ 4) صفحات الأقسام: رأس صفحة موحّد وألوان ومكوّنات النموذج   ║
+   ╚══════════════════════════════════════════════════════════╝ */
+/* خلفية واحدة لكل الصفحات */
+html[data-ui="v2"] body.authed #monOverlay,
+html[data-ui="v2"] body.authed #ccOverlay,
+html[data-ui="v2"] body.authed #rcOverlay,
+html[data-ui="v2"] body.authed #mfOverlay,
+html[data-ui="v2"] body.authed #ecOverlay,
+html[data-ui="v2"] body.authed #fleetOverlay,
+html[data-ui="v2"] body.authed #itOverlay,
+html[data-ui="v2"] body.authed #soonOverlay,
+html[data-ui="v2"] body.authed #umOverlay,
+html[data-ui="v2"] body.authed #empOverlay{background:var(--m2-bg)}
+
+/* أزرار «رجوع للأقسام / الرئيسية / خروج» المكررة: بديلها في القائمة الجانبية (الرئيسية · تسجيل الخروج) */
+html[data-ui="v2"] body.authed #fleetBack,html[data-ui="v2"] body.authed #fleetLogout,
+html[data-ui="v2"] body.authed #soonBack,html[data-ui="v2"] body.authed #backToHome,
+html[data-ui="v2"] body.authed #umBackHome,html[data-ui="v2"] body.authed #empBackHome,html[data-ui="v2"] body.authed #empLogout,
+html[data-ui="v2"] body.authed #itHome,html[data-ui="v2"] body.authed #itLogout,
+html[data-ui="v2"] body.authed #monBack,html[data-ui="v2"] body.authed #monLogout,
+html[data-ui="v2"] body.authed #ccHome,html[data-ui="v2"] body.authed #ccLogout,
+html[data-ui="v2"] body.authed #rcHomeBtn,html[data-ui="v2"] body.authed #rcLogout,
+html[data-ui="v2"] body.authed #ecLogout,html[data-ui="v2"] body.authed #dashClose{display:none!important}
+
+/* رأس الصفحة: عنوان كبير في البداية والإجراءات في النهاية */
+html[data-ui="v2"] body.authed .mon-top,
+html[data-ui="v2"] body.authed .cc-top,
+html[data-ui="v2"] body.authed .rc-top,
+html[data-ui="v2"] body.authed .mf-top,
+html[data-ui="v2"] body.authed .ec-top,
+html[data-ui="v2"] body.authed .mgr-top,
+html[data-ui="v2"] body.authed #itOverlay>.home-top{background:var(--m2-bg);border-bottom:1px solid var(--m2-line);padding-top:16px;padding-bottom:14px;gap:10px 14px}
+html[data-ui="v2"] body.authed .mon-top,
+html[data-ui="v2"] body.authed #itOverlay>.home-top{padding-inline:24px}
+/* محاذاة الرأس مع محتوى الصفحة المتمركز */
+html[data-ui="v2"] body.authed .cc-top,
+html[data-ui="v2"] body.authed .rc-top,
+html[data-ui="v2"] body.authed .mf-top,
+html[data-ui="v2"] body.authed .ec-top,
+html[data-ui="v2"] body.authed .mgr-top{padding-inline:max(24px,calc((100% - 1560px)/2 + 24px))}
+html[data-ui="v2"] body.authed #fleetOverlay>.home-top,
+html[data-ui="v2"] body.authed #soonOverlay>.home-top{display:none}
+html[data-ui="v2"] body.authed .mon-title,
+html[data-ui="v2"] body.authed .cc-title,
+html[data-ui="v2"] body.authed .rc-title,
+html[data-ui="v2"] body.authed .mf-title,
+html[data-ui="v2"] body.authed .ec-title,
+html[data-ui="v2"] body.authed .mgr-title,
+html[data-ui="v2"] body.authed #itOverlay>.home-top .home-role{font-size:21px;font-weight:800;line-height:1.4;color:var(--m2-ink)}
+html[data-ui="v2"] body.authed .mon-title b{color:inherit}
+html[data-ui="v2"] body.authed .mon-title .en,
+html[data-ui="v2"] body.authed .mf-title .en,
+html[data-ui="v2"] body.authed .ec-title .en,
+html[data-ui="v2"] body.authed .cc-title>span,
+html[data-ui="v2"] body.authed .rc-title>span{font-size:10.5px!important;letter-spacing:1.5px!important;font-weight:600!important;color:var(--m2-muted)!important}
+html[data-ui="v2"] body.authed #itWho{font-size:12.5px;font-weight:500;color:var(--m2-muted)}
+html[data-ui="v2"] body.authed .fleet-h1{font-size:23px;line-height:1.4}
+
+/* عرض المحتوى موحّد */
+html[data-ui="v2"] body.authed .cc-wrap,
+html[data-ui="v2"] body.authed .rc-wrap,
+html[data-ui="v2"] body.authed .mf-wrap,
+html[data-ui="v2"] body.authed .ec-wrap,
+html[data-ui="v2"] body.authed .mgr-wrap,
+html[data-ui="v2"] body.authed .fleet-body{max-width:1560px;padding-inline:24px;padding-top:18px}
+html[data-ui="v2"] body.authed .mon-wrap{padding:18px 24px 30px}
+
+/* أزرار رأس الصفحة */
+html[data-ui="v2"] body.authed .mon-top .mon-btn,
+html[data-ui="v2"] body.authed .cc-top .cc-btn,
+html[data-ui="v2"] body.authed .rc-top .rc-btn,
+html[data-ui="v2"] body.authed .mf-top .rc-btn,
+html[data-ui="v2"] body.authed .ec-top .rc-btn,
+html[data-ui="v2"] body.authed .mgr-top .btn,
+html[data-ui="v2"] body.authed #rcBell{min-height:36px;padding-top:0;padding-bottom:0;border-radius:10px;background-color:var(--m2-surface);font-weight:600;font-size:13px}
+html[data-ui="v2"] body.authed .mon-btn,
+html[data-ui="v2"] body.authed .cc-btn,
+html[data-ui="v2"] body.authed .rc-btn,
+html[data-ui="v2"] body.authed .home-btn-out{border-radius:10px}
+html[data-ui="v2"] body.authed .mon-btn:hover,
+html[data-ui="v2"] body.authed .cc-btn:hover,
+html[data-ui="v2"] body.authed .rc-btn:hover{border-color:var(--m2-line2);background-color:var(--m2-hover)}
+html[data-ui="v2"] body.authed .cc-btn.pri,
+html[data-ui="v2"] body.authed .rc-btn.pri{background:var(--m2-teal);color:#04202a;border:0}
+html[data-ui="v2"] body.authed .cc-btn.pri:hover,
+html[data-ui="v2"] body.authed .rc-btn.pri:hover{background:var(--m2-teal);filter:brightness(1.08)}
+
+/* بطاقات المؤشر في الأقسام: العنوان فوق القيمة */
+html[data-ui="v2"] body.authed .mon-kpi,
+html[data-ui="v2"] body.authed .cc-kpi,
+html[data-ui="v2"] body.authed .mf-kpi,
+html[data-ui="v2"] body.authed .ec-kpi,
+html[data-ui="v2"] body.authed .fkpi{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:4px;background:var(--m2-surface);border-color:var(--m2-line);border-radius:var(--m2-r);padding:14px 16px;text-align:start}
+html[data-ui="v2"] body.authed .mon-kpi .num,
+html[data-ui="v2"] body.authed .cc-kpi .v,
+html[data-ui="v2"] body.authed .mf-kpi .v,
+html[data-ui="v2"] body.authed .ec-kpi .v,
+html[data-ui="v2"] body.authed .fkpi .v{font-family:inherit;font-size:27px;font-weight:800;line-height:1.25;font-variant-numeric:tabular-nums}
+html[data-ui="v2"] body.authed .mon-kpi .lbl,
+html[data-ui="v2"] body.authed .cc-kpi .l,
+html[data-ui="v2"] body.authed .mf-kpi .l,
+html[data-ui="v2"] body.authed .ec-kpi .l,
+html[data-ui="v2"] body.authed .fkpi .l{font-size:12.5px;font-weight:500;margin:0;line-height:1.5}
+html[data-ui="v2"] body.authed .mf-kpi:hover,
+html[data-ui="v2"] body.authed .ec-kpi:hover{border-color:var(--m2-line2);background:var(--m2-surface2);transform:none}
+
+html[data-ui="v2"] body.authed .mon-prog{background:var(--m2-surface);border-radius:var(--m2-r)}
+html[data-ui="v2"] body.authed .mon-prog .pct{font-family:inherit;font-size:30px;font-variant-numeric:tabular-nums}
+/* التبويبات والشرائح */
+html[data-ui="v2"] body.authed .rc-tab,
+html[data-ui="v2"] body.authed .cc-tab{background:var(--m2-surface);border-color:var(--m2-line);color:var(--m2-ink2);font-weight:600}
+html[data-ui="v2"] body.authed .rc-tab.on,
+html[data-ui="v2"] body.authed .cc-tab.on{background:var(--m2-teal-s);border-color:var(--m2-teal);color:var(--m2-teal);font-weight:700}
+html[data-ui="v2"] body.authed .fleet-tab.active{color:var(--m2-teal);border-bottom-color:var(--m2-teal)}
+html[data-ui="v2"] body.authed .mf-modes button.on{border-color:var(--m2-teal);background:var(--m2-teal-s);color:var(--m2-teal)}
+
+/* البطاقات واللوحات */
+html[data-ui="v2"] body.authed .rc-pane,
+html[data-ui="v2"] body.authed .mgr-card,
+html[data-ui="v2"] body.authed .cc-card,
+html[data-ui="v2"] body.authed .it-card{background:var(--m2-surface);border-color:var(--m2-line);border-radius:var(--m2-r)}
+html[data-ui="v2"] body.authed .rc-pane h3,
+html[data-ui="v2"] body.authed .mgr-card h3,
+html[data-ui="v2"] body.authed .it-card h3{color:var(--m2-ink);font-weight:700}
+
+/* الجداول: رأس هادئ وسطور بفواصل أفقية */
+html[data-ui="v2"] body.authed .dash-table th,
+html[data-ui="v2"] body.authed .fleet-table th,
+html[data-ui="v2"] body.authed .cc-table th,
+html[data-ui="v2"] body.authed .rc-table th,
+html[data-ui="v2"] body.authed .mf-table th,
+html[data-ui="v2"] body.authed .mgr-tbl th{background:var(--m2-surface2);color:var(--m2-muted);font-size:11.5px;font-weight:700}
+html[data-ui="v2"] body.authed .dash-table th,
+html[data-ui="v2"] body.authed .dash-table td{border:0;border-bottom:1px solid var(--m2-line)}
+html[data-ui="v2"] body.authed .dash-table tbody tr:hover td,
+html[data-ui="v2"] body.authed .cc-table tbody tr:hover td,
+html[data-ui="v2"] body.authed .mgr-tbl tbody tr:hover td,
+html[data-ui="v2"] body.authed .rc-table tr:hover td,
+html[data-ui="v2"] body.authed .mf-table tbody tr:hover td{background:var(--m2-hover)}
+html[data-ui="v2"] body.authed .dash-table .bar{background:var(--m2-teal)}
+
+/* الحقول */
+html[data-ui="v2"] body.authed .field input,
+html[data-ui="v2"] body.authed .field select{border-radius:10px}
+html[data-ui="v2"] body.authed .field input:focus,
+html[data-ui="v2"] body.authed .field select:focus{border-color:var(--m2-teal);box-shadow:0 0 0 3px var(--m2-teal-s)}
+
+/* أثناء فتح لوحة الإدارة من القائمة: لا يظهر قسم الصراف خاطفًا خلفها (علامة مؤقتة يزيلها السكربت) */
+html[data-ui="v2"][data-m2go="dash"] body.authed #app{visibility:hidden}
+
+/* دخول الصفحات بهدوء */
+@keyframes m2in{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:no-preference){
+  html[data-ui="v2"] body.authed #homeOverlay,
+  html[data-ui="v2"] body.authed #dashOverlay,
+  html[data-ui="v2"] body.authed #monOverlay,
+  html[data-ui="v2"] body.authed #ccOverlay,
+  html[data-ui="v2"] body.authed #rcOverlay,
+  html[data-ui="v2"] body.authed #mfOverlay,
+  html[data-ui="v2"] body.authed #ecOverlay,
+  html[data-ui="v2"] body.authed #fleetOverlay,
+  html[data-ui="v2"] body.authed #itOverlay,
+  html[data-ui="v2"] body.authed #soonOverlay,
+  html[data-ui="v2"] body.authed #umOverlay,
+  html[data-ui="v2"] body.authed #empOverlay{animation:m2in .2s ease-out}
+}
+
+/* ╔══════════════════════════════════════════════════════════╗
+   ║ 5) الشاشات الأصغر                                         ║
+   ╚══════════════════════════════════════════════════════════╝ */
+@media (max-width:1380px){
+  html[data-ui="v2"] .m2-g6{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:1100px){
+  html[data-ui="v2"] .m2-gmain{grid-template-columns:minmax(0,1fr)}
+  html[data-ui="v2"] body.authed #dashOverlay .dash-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:900px){
+  html[data-ui="v2"] .m2-page{padding:16px 14px 28px}
+  html[data-ui="v2"] body.authed #dashOverlay{padding:16px 14px 28px}
+  html[data-ui="v2"] .m2-ph h1,html[data-ui="v2"] .m2-pht h1{font-size:20px}
+  html[data-ui="v2"] .m2-g{gap:12px}
+  html[data-ui="v2"] .m2-mb{margin-bottom:12px}
+  html[data-ui="v2"] .m2-g4,html[data-ui="v2"] .m2-g6{grid-template-columns:repeat(2,minmax(0,1fr))}
+  html[data-ui="v2"] .m2-g2,html[data-ui="v2"] .m2-g3{grid-template-columns:minmax(0,1fr)}
+  html[data-ui="v2"] .m2-card{padding:14px}
+  html[data-ui="v2"] .m2-kv{font-size:24px}
+  html[data-ui="v2"] .m2-kpi{min-height:122px}
+  html[data-ui="v2"] .m2-acts{margin-inline-start:0;width:100%}
+  html[data-ui="v2"] body.authed #dashOverlay .dash-head>div:last-child{margin-inline-start:0}
+  html[data-ui="v2"] body.authed #dashOverlay .dash-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  html[data-ui="v2"] body.authed .mon-top,
+  html[data-ui="v2"] body.authed .cc-top,
+  html[data-ui="v2"] body.authed .rc-top,
+  html[data-ui="v2"] body.authed .mf-top,
+  html[data-ui="v2"] body.authed .ec-top,
+  html[data-ui="v2"] body.authed .mgr-top,
+  html[data-ui="v2"] body.authed #itOverlay>.home-top{padding-inline:14px}
+  html[data-ui="v2"] body.authed .cc-wrap,
+  html[data-ui="v2"] body.authed .rc-wrap,
+  html[data-ui="v2"] body.authed .mf-wrap,
+  html[data-ui="v2"] body.authed .ec-wrap,
+  html[data-ui="v2"] body.authed .mgr-wrap,
+  html[data-ui="v2"] body.authed .fleet-body,
+  html[data-ui="v2"] body.authed .mon-wrap{padding-inline:14px}
+  html[data-ui="v2"] body.authed .mon-title,
+  html[data-ui="v2"] body.authed .cc-title,
+  html[data-ui="v2"] body.authed .rc-title,
+  html[data-ui="v2"] body.authed .mf-title,
+  html[data-ui="v2"] body.authed .ec-title,
+  html[data-ui="v2"] body.authed .mgr-title{font-size:18px}
+}
+@media (max-width:460px){
+  html[data-ui="v2"] .m2-g4{grid-template-columns:minmax(0,1fr)}
+  html[data-ui="v2"] #m2Dash .m2-g6{grid-template-columns:repeat(2,minmax(0,1fr))}
+  html[data-ui="v2"] .m2-upd{display:none}
+  html[data-ui="v2"] .m2-hb{grid-template-columns:minmax(52px,74px) minmax(0,1fr) auto;gap:8px}
+  html[data-ui="v2"] .m2-hbars.m2-wide .m2-hb{grid-template-columns:minmax(60px,118px) minmax(0,1fr) auto}
+}
+} /* نهاية @media screen */
+
+</style>
+<!-- M360V2:HEAD:END -->
 </head>
 <body>
 <button id="permDbgBtn" style="display:none;position:fixed;bottom:12px;left:12px;z-index:99999;background:#1a1206;color:#e3a948;border:1px solid #e3a948;border-radius:8px;padding:6px 10px;font-size:12px;font-family:inherit;cursor:pointer;opacity:.85">🔍 فحص صلاحياتي</button>
@@ -17121,4 +17805,1411 @@ html[dir="ltr"] .num,html[dir="ltr"] .mono{direction:ltr}
   document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')chk();});
 }catch(e){}})();</script>
 
+<!-- M360V2:BODY:BEGIN -->
+<script id="m360v2-viz">
+/* ============================================================
+   مسار 360 — الواجهة الجديدة · مكتبة الرسوم (SVG خالص، بلا مكتبات خارجية)
+   ------------------------------------------------------------
+   • منقولة من النموذج الأولي المعتمد (prototype/ui.js) بنفس الشكل.
+   • دوال رسم فقط: لا تقرأ بيانات ولا تتصل بأي خادم. من يستدعيها يمرر لها الأرقام.
+   • لا تعمل إلا إذا كانت العلامة data-ui="v2" مفعّلة.
+   • المصدر: ui-v2/m360v2-viz.js — يُحقن في index.html بسكربت البناء.
+   ============================================================ */
+(function(){
+'use strict';
+if(document.documentElement.getAttribute('data-ui')!=='v2'||window.M360V2VIZ)return;
+
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function fmt(n,dec){dec=dec||0;try{return Number(n||0).toLocaleString('en-US',{minimumFractionDigits:dec,maximumFractionDigits:dec});}catch(e){return String(n);}}
+function ok(v){return typeof v==='number'&&isFinite(v);}
+function f1(x){return (Math.round(x*10)/10).toFixed(1);}
+
+/* حد أعلى «مرتّب» لمحور القيم (1/2/2.5/5 × 10^n) بحيث تكون التدريجات الأربع أرقامًا مقروءة */
+function niceMax(v){
+  if(!(v>0))return 4;
+  var e=Math.pow(10,Math.floor(Math.log(v)/Math.LN10)),m=v/e,n;
+  n=m<=1?1:m<=2?2:m<=2.5?2.5:m<=4?4:m<=5?5:m<=8?8:10;
+  var r=n*e;return (r<4&&v===Math.round(v))?4:r;
+}
+/* مسار خط يتجاوز الأيام التي لا قيمة لها (يقطع الخط بدل أن يرسم صفرًا غير حقيقي) */
+function pathOf(data,X,Y){
+  var d='',pen=false;
+  for(var i=0;i<data.length;i++){
+    if(!ok(data[i])){pen=false;continue;}
+    d+=(pen?'L':'M')+f1(X(i))+' '+f1(Y(data[i]));pen=true;
+  }
+  return d;
+}
+function firstLast(data){var a=-1,b=-1;for(var i=0;i<data.length;i++){if(ok(data[i])){if(a<0)a=i;b=i;}}return [a,b];}
+
+/* خط صغير داخل بطاقة المؤشر */
+function spark(vals,o){
+  o=o||{};var w=o.w||96,h=o.h||30,c=o.c||'var(--m2-teal)';
+  vals=vals||[];var nums=vals.filter(ok);
+  if(nums.length<2)return '';
+  var lo=Math.min.apply(null,nums),hi=Math.max.apply(null,nums),n=vals.length;
+  var X=function(i){return i*w/(n-1);};
+  var Y=function(v){return hi===lo?h/2:(h-2-(v-lo)/(hi-lo)*(h-4));};
+  var d=pathOf(vals,X,Y),fl=firstLast(vals);
+  var area=(d.indexOf('M',1)<0)?('<path d="'+d+'L'+f1(X(fl[1]))+' '+h+'L'+f1(X(fl[0]))+' '+h+'Z" fill="'+c+'" opacity=".12"/>'):'';
+  return '<svg width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none" direction="ltr" aria-hidden="true">'+area+
+    '<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>';
+}
+
+/* رسم خطي بمحاور وتدريجات وتلميح لكل يوم */
+function line(series,o){
+  o=o||{};var w=o.w||640,h=o.h||240,labels=o.labels||[],suffix=o.suffix||'',dec=o.dec||0;
+  var pad={l:46,r:14,t:12,b:26},all=[];
+  series.forEach(function(s){s.data.forEach(function(v){if(ok(v))all.push(v);});});
+  var n=series.length?series[0].data.length:0;
+  if(!all.length||n<2)return '<div class="m2-nodata">'+esc(o.empty||'لا توجد بيانات في هذه الفترة')+'</div>';
+  var lo=ok(o.min)?o.min:0,hi=ok(o.max)?o.max:niceMax(Math.max.apply(null,all));
+  if(hi<=lo)hi=lo+1;
+  var X=function(i){return pad.l+i*(w-pad.l-pad.r)/(n-1);};
+  var Y=function(v){return pad.t+(hi-v)/(hi-lo)*(h-pad.t-pad.b);};
+  var g='',k;
+  for(k=0;k<=4;k++){var gv=lo+(hi-lo)*k/4,gy=Y(gv);g+='<line x1="'+pad.l+'" x2="'+(w-pad.r)+'" y1="'+f1(gy)+'" y2="'+f1(gy)+'" stroke="var(--m2-grid)"/><text x="'+(pad.l-8)+'" y="'+f1(gy+4)+'" text-anchor="end">'+fmt(gv,dec)+suffix+'</text>';}
+  labels.forEach(function(t,i){if(t)g+='<text x="'+f1(X(i))+'" y="'+(h-6)+'" text-anchor="middle">'+esc(t)+'</text>';});
+  var paths='',dots='';
+  series.forEach(function(s){
+    var d=pathOf(s.data,X,Y);if(!d)return;
+    var fl=firstLast(s.data);
+    if(s.area&&d.indexOf('M',1)<0)paths+='<path d="'+d+'L'+f1(X(fl[1]))+' '+(h-pad.b)+'L'+f1(X(fl[0]))+' '+(h-pad.b)+'Z" fill="'+s.c+'" opacity=".10"/>';
+    paths+='<path d="'+d+'" fill="none" stroke="'+s.c+'" stroke-width="'+(s.w||2.2)+'"'+(s.dash?' stroke-dasharray="6 5"':'')+' stroke-linejoin="round" stroke-linecap="round"/>';
+    if(!s.dash&&fl[1]>=0)dots+='<circle cx="'+f1(X(fl[1]))+'" cy="'+f1(Y(s.data[fl[1]]))+'" r="4" fill="'+s.c+'" stroke="var(--m2-surface)" stroke-width="2"/>';
+  });
+  var hit='',bw=(w-pad.l-pad.r)/(n-1);
+  for(var i=0;i<n;i++){
+    var tip=o.tips?o.tips(i):series.map(function(s){return (s.name||'')+' '+(ok(s.data[i])?(fmt(s.data[i],dec)+suffix):'—');}).join(' · ');
+    hit+='<rect x="'+f1(X(i)-bw/2)+'" y="'+pad.t+'" width="'+f1(bw)+'" height="'+(h-pad.t-pad.b)+'" fill="transparent"><title>'+esc(tip)+'</title></rect>';
+  }
+  return '<svg class="m2-chart" viewBox="0 0 '+w+' '+h+'" direction="ltr" role="img"'+(o.title?(' aria-label="'+esc(o.title)+'"'):'')+'>'+g+paths+dots+hit+'</svg>';
+}
+
+/* أعمدة؛ مع عمود ثانٍ فوق الأول (stack) لمقارنة قيمتين لليوم نفسه */
+function bars(items,o){
+  o=o||{};var w=o.w||640,h=o.h||240,suffix=o.suffix||'',dec=o.dec||0,c=o.c||'var(--m2-teal)',c2=o.c2||'var(--m2-gold)';
+  if(!items||!items.length)return '<div class="m2-nodata">'+esc(o.empty||'لا توجد بيانات في هذه الفترة')+'</div>';
+  var mx=0;items.forEach(function(d){if(ok(d.v)&&d.v>mx)mx=d.v;if(ok(d.v2)&&d.v2>mx)mx=d.v2;});
+  var pad={l:44,r:10,t:14,b:28},hi=o.max||niceMax(mx),bw=(w-pad.l-pad.r)/items.length;
+  var Y=function(v){return pad.t+(1-v/hi)*(h-pad.t-pad.b);};
+  var g='',k;
+  for(k=0;k<=4;k++){var gv=hi*k/4,gy=Y(gv);g+='<line x1="'+pad.l+'" x2="'+(w-pad.r)+'" y1="'+f1(gy)+'" y2="'+f1(gy)+'" stroke="var(--m2-grid)"/><text x="'+(pad.l-8)+'" y="'+f1(gy+4)+'" text-anchor="end">'+fmt(gv,dec)+suffix+'</text>';}
+  /* group=true: عمودان متجاوران لكل يوم (قيمتان مستقلتان) · وإلا عمود ثانٍ فوق الأول (جزء من كل) */
+  var grp=!!o.group;
+  items.forEach(function(d,i){
+    var x=pad.l+i*bw+bw*(grp?.14:.2),bwid=bw*(grp?.34:.6),v=ok(d.v)?d.v:0,y=Y(v);
+    var tip=d.t||(d.l+': '+fmt(v,dec)+suffix);
+    g+='<rect x="'+f1(x)+'" y="'+f1(y)+'" width="'+f1(bwid)+'" height="'+f1(Math.max(0,h-pad.b-y))+'" rx="'+(grp?3:4)+'" fill="'+(d.c||c)+'"><title>'+esc(tip)+'</title></rect>';
+    if(ok(d.v2)){var y2=Y(d.v2),x2=grp?(x+bw*.38):x;g+='<rect x="'+f1(x2)+'" y="'+f1(y2)+'" width="'+f1(bwid)+'" height="'+f1(Math.max(0,h-pad.b-y2))+'" rx="'+(grp?3:4)+'" fill="'+c2+'" opacity=".9"><title>'+esc(tip)+'</title></rect>';}
+    if(d.l)g+='<text x="'+f1(pad.l+i*bw+bw/2)+'" y="'+(h-8)+'" text-anchor="middle">'+esc(d.l)+'</text>';
+  });
+  return '<svg class="m2-chart" viewBox="0 0 '+w+' '+h+'" direction="ltr" role="img"'+(o.title?(' aria-label="'+esc(o.title)+'"'):'')+'>'+g+'</svg>';
+}
+
+/* حلقة توزيع */
+function donut(parts,o){
+  o=o||{};var size=o.size||150,th=o.th||20;
+  var r=(size-th)/2,C=2*Math.PI*r,m=size/2,off=0,tot=0;
+  (parts||[]).forEach(function(p){if(ok(p.v)&&p.v>0)tot+=p.v;});
+  var segs='';
+  if(tot>0)parts.forEach(function(p){
+    if(!(ok(p.v)&&p.v>0))return;
+    var len=p.v/tot*C;
+    segs+='<circle cx="'+m+'" cy="'+m+'" r="'+r+'" fill="none" stroke="'+p.c+'" stroke-width="'+th+'" stroke-dasharray="'+f1(Math.max(0,len-2))+' '+f1(C-len+2)+'" stroke-dashoffset="'+f1(-off)+'" transform="rotate(-90 '+m+' '+m+')"><title>'+esc(p.l)+': '+fmt(p.v)+'</title></circle>';
+    off+=len;
+  });
+  return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 '+size+' '+size+'" direction="ltr" style="flex:none" role="img"><circle cx="'+m+'" cy="'+m+'" r="'+r+'" fill="none" stroke="var(--m2-hover)" stroke-width="'+th+'"/>'+segs+
+    '<text x="'+m+'" y="'+(m+4)+'" text-anchor="middle" font-size="22" font-weight="800" fill="var(--m2-ink)">'+esc(o.center==null?'':o.center)+'</text>'+
+    '<text x="'+m+'" y="'+(m+22)+'" text-anchor="middle" font-size="11" fill="var(--m2-muted)">'+esc(o.sub||'')+'</text></svg>';
+}
+
+/* عدّاد نصف دائري لنسبة مئوية */
+function gauge(v,o){
+  o=o||{};var size=o.size||180,min=ok(o.min)?o.min:0,max=ok(o.max)?o.max:100,c=o.c||'var(--m2-teal)';
+  var r=size/2-16,cx=size/2,cy=size/2+2;
+  var pt=function(a){return f1(cx+r*Math.cos(Math.PI*(1+a)))+' '+f1(cy+r*Math.sin(Math.PI*(1+a)));};
+  var has=ok(v),p=has?Math.max(0.001,Math.min(1,(v-min)/(max-min))):0;
+  var tg='';
+  if(ok(o.target)){var a=(o.target-min)/(max-min);
+    tg='<line x1="'+f1(cx+(r-13)*Math.cos(Math.PI*(1+a)))+'" y1="'+f1(cy+(r-13)*Math.sin(Math.PI*(1+a)))+'" x2="'+f1(cx+(r+13)*Math.cos(Math.PI*(1+a)))+'" y2="'+f1(cy+(r+13)*Math.sin(Math.PI*(1+a)))+'" stroke="var(--m2-gold)" stroke-width="3"/>';}
+  return '<svg width="'+size+'" height="'+(size/2+30)+'" viewBox="0 0 '+size+' '+(size/2+30)+'" direction="ltr" role="img">'+
+    '<path d="M'+pt(0)+' A'+r+' '+r+' 0 0 1 '+pt(1)+'" fill="none" stroke="var(--m2-hover)" stroke-width="16" stroke-linecap="round"/>'+
+    (has?('<path d="M'+pt(0)+' A'+r+' '+r+' 0 0 1 '+pt(p)+'" fill="none" stroke="'+c+'" stroke-width="16" stroke-linecap="round"/>'):'')+tg+
+    '<text x="'+cx+'" y="'+(cy-8)+'" text-anchor="middle" font-size="26" font-weight="800" fill="var(--m2-ink)">'+(has?(fmt(v,o.dec||0)+'%'):'—')+'</text>'+
+    '<text x="'+cx+'" y="'+(cy+16)+'" text-anchor="middle" font-size="11.5" fill="var(--m2-muted)">'+esc(o.label||'')+'</text></svg>';
+}
+
+/* أشرطة أفقية: اسم · شريط · قيمة */
+function hbars(items,o){
+  o=o||{};var min=o.min||0,c=o.c||'var(--m2-teal)';
+  if(!items||!items.length)return '<div class="m2-nodata">'+esc(o.empty||'لا توجد بيانات')+'</div>';
+  var hi=o.max||Math.max.apply(null,items.map(function(d){return ok(d.v)?d.v:0;}).concat([1]));
+  return '<div class="m2-hbars'+(o.cls?(' '+esc(o.cls)):'')+'">'+items.map(function(d){
+    var p=ok(d.v)?Math.max(0,Math.min(100,(d.v-min)/((hi-min)||1)*100)):0;
+    return '<div class="m2-hb"'+(d.go?(' data-pick="'+esc(d.go)+'" role="button" tabindex="0"'):'')+(d.tip?(' title="'+esc(d.tip)+'"'):'')+'><span class="m2-hbn">'+esc(d.l)+'</span><div class="m2-pb"><i style="width:'+f1(p)+'%;background:'+(d.c||c)+'"></i></div><b class="m2-hbv">'+esc(d.t!=null?d.t:(fmt(d.v)+(o.suffix||'')))+(d.s?('<small>'+esc(d.s)+'</small>'):'')+'</b></div>';
+  }).join('')+'</div>';
+}
+
+/* حدود تقريبية للمملكة للتوضيح فقط (من النموذج المعتمد) — ليست خريطة مساحية */
+var KSA=[[34.95,29.36],[36.07,29.19],[36.5,29.5],[36.75,29.87],[37.5,30.0],[37.67,30.33],[38.0,30.5],[37.0,31.5],[38.0,31.98],[39.2,32.15],[40.4,31.9],[42.08,31.11],[44.7,29.18],[46.57,29.1],[47.46,29.0],[48.42,28.55],[48.81,27.69],[49.3,27.46],[49.57,27.11],[50.15,26.69],[50.21,26.28],[50.11,25.94],[50.24,25.61],[50.53,25.33],[50.81,24.75],[51.11,24.56],[51.39,24.63],[51.58,24.25],[51.62,24.01],[52.0,23.0],[55.0,22.5],[55.21,22.7],[55.67,22.0],[55.0,20.0],[52.0,19.0],[49.12,18.62],[48.18,18.17],[47.47,17.12],[47.0,16.95],[46.75,17.28],[46.37,17.23],[45.4,17.33],[45.22,17.43],[44.06,17.41],[43.79,17.32],[43.38,17.58],[43.12,17.09],[43.22,16.67],[42.78,16.35],[42.65,16.77],[42.35,17.08],[42.27,17.47],[41.75,17.83],[41.22,18.67],[40.94,19.49],[40.25,20.17],[39.8,20.34],[39.14,21.29],[39.02,21.99],[39.07,22.58],[38.49,23.69],[38.02,24.08],[37.48,24.29],[37.15,24.86],[37.21,25.08],[36.93,25.6],[36.64,25.83],[36.25,26.57],[35.64,27.38],[35.13,28.06],[34.63,28.06],[34.79,28.61],[34.83,28.96]];
+function MP(lon,lat){return [(lon-34.2)*29+8,(32.6-lat)*31+8];}
+/* pins: [{lon,lat,label,val,r,c,id,t,pulse}]
+   مواضع التسميات تُختار تلقائيًا حتى لا تتراكب (الفروع المتقاربة مثل مكة وجدة والطائف):
+   يُجرَّب يمين النقطة ثم يسارها ثم فوقها وتحتها، ويُختار أول موضع لا يتقاطع مع تسمية أو نقطة أخرى. */
+function labelW(s){var w=0;s=String(s||'');for(var i=0;i<s.length;i++){var c=s.charCodeAt(i);w+=(c>=0x600&&c<=0x6ff)?6.1:(c===32?3.2:6.6);}return w;}
+function hit(a,b){return a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;}
+function ksaMap(o){
+  o=o||{};var w=640,h=528,pins=(o.pins||[]).filter(function(p){return ok(p.lon)&&ok(p.lat);});
+  var outline=KSA.map(function(p){var q=MP(p[0],p[1]);return f1(q[0])+','+f1(q[1]);}).join(' ');
+  var grid='',i;
+  for(i=0;i<8;i++)grid+='<line x1="'+(i*90)+'" y1="0" x2="'+(i*90)+'" y2="'+h+'" stroke="var(--m2-grid)" stroke-width=".6"/>';
+  for(i=0;i<6;i++)grid+='<line x1="0" y1="'+(i*95)+'" x2="'+w+'" y2="'+(i*95)+'" stroke="var(--m2-grid)" stroke-width=".6"/>';
+  var P=pins.map(function(p,k){var q=MP(p.lon,p.lat);return {p:p,k:k,x:q[0],y:q[1],r:p.r||8};});
+  /* مربعات النقاط نفسها: لا تُغطّيها تسمية فرع آخر */
+  var boxes=P.map(function(a){return {x:a.x-a.r,y:a.y-a.r,w:a.r*2,h:a.r*2,own:a.k};});
+  var order=P.slice().sort(function(a,b){return b.r-a.r;}),place={};
+  order.forEach(function(a){
+    if(!a.p.label)return;
+    var tw=labelW(a.p.label)+(a.p.val?labelW(' '+a.p.val)+2:0),th=14,g=a.r+5;
+    var C=[[a.x+g,a.y-th/2,'start'],[a.x-g-tw,a.y-th/2,'end'],[a.x-tw/2,a.y-a.r-3-th,'middle'],[a.x-tw/2,a.y+a.r+3,'middle'],
+           [a.x+g,a.y-th-a.r*.6,'start'],[a.x-g-tw,a.y+a.r*.6,'end'],[a.x+g,a.y+a.r*.6,'start'],[a.x-g-tw,a.y-th-a.r*.6,'end']];
+    var best=null,bestN=1e9;
+    for(var c=0;c<C.length;c++){
+      var bx={x:C[c][0],y:C[c][1],w:tw,h:th};
+      if(bx.x<2||bx.x+bx.w>w-2||bx.y<2||bx.y+bx.h>h-2)continue;
+      var n=0;for(var j=0;j<boxes.length;j++){if(boxes[j].own===a.k&&!boxes[j].lbl)continue;if(hit(bx,boxes[j]))n++;}
+      if(n<bestN){bestN=n;best={b:bx,a:C[c][2]};if(!n)break;}
+    }
+    if(!best)best={b:{x:a.x+g,y:a.y-th/2,w:tw,h:th},a:'start'};
+    best.b.lbl=1;best.b.own=a.k;boxes.push(best.b);place[a.k]=best;
+  });
+  var ps='';
+  P.forEach(function(a){
+    var p=a.p,x=a.x,y=a.y,r=a.r,L=place[a.k],tx,ty;
+    if(L){ty=L.b.y+L.b.h-3.5;tx=L.a==='start'?L.b.x:(L.a==='end'?L.b.x+L.b.w:L.b.x+L.b.w/2);}
+    ps+='<g class="m2-pin"'+(p.id!=null?(' data-pick="'+esc(p.id)+'" role="button" tabindex="0"'):'')+'>'+
+      (p.pulse?('<circle class="m2-pulse" cx="'+f1(x)+'" cy="'+f1(y)+'" r="8" fill="'+p.c+'"/>'):'')+
+      '<circle class="m2-po" cx="'+f1(x)+'" cy="'+f1(y)+'" r="'+f1(r)+'" fill="'+p.c+'" fill-opacity=".28" stroke="'+p.c+'" stroke-width="2"/>'+
+      '<circle cx="'+f1(x)+'" cy="'+f1(y)+'" r="3" fill="'+p.c+'"/>'+
+      (L?('<text x="'+f1(tx)+'" y="'+f1(ty)+'" text-anchor="'+L.a+'" font-size="11.5" font-weight="700" fill="var(--m2-ink2)" paint-order="stroke" stroke="var(--m2-map-land)" stroke-width="3" stroke-linejoin="round">'+esc(p.label)+(p.val?(' <tspan fill="var(--m2-muted)" font-weight="500">'+esc(p.val)+'</tspan>'):'')+'</text>'):'')+
+      '<title>'+esc(p.t||p.label||'')+'</title></g>';
+  });
+  return '<svg class="m2-map" viewBox="0 0 '+w+' '+h+'" direction="ltr" role="img"'+(o.title?(' aria-label="'+esc(o.title)+'"'):'')+'><g opacity=".7">'+grid+'</g>'+
+    '<polygon points="'+outline+'" fill="var(--m2-map-land)" stroke="var(--m2-map-line)" stroke-width="1.6" stroke-linejoin="round"/>'+ps+'</svg>';
+}
+
+window.M360V2VIZ={fmt:fmt,esc:esc,spark:spark,line:line,bars:bars,donut:donut,gauge:gauge,hbars:hbars,ksaMap:ksaMap,niceMax:niceMax};
+})();
+
+</script>
+<script id="m360v2">
+/* ============================================================
+   مسار 360 — الواجهة الجديدة · الهيكل والصفحة الرئيسية
+   ------------------------------------------------------------
+   • لا يعمل شيء من هذا الملف إلا إذا كانت العلامة data-ui="v2" مفعّلة.
+   • التنقل يمرّ عبر بطاقات الرئيسية الحالية نفسها (card.click → openSection)
+     فيبقى فحص الصلاحيات كما هو، ولا يرى أي مستخدم قسمًا لم يكن يراه.
+   • لا يكتب في قاعدة البيانات إطلاقًا؛ يقرأ عبر دوال النظام الحالية فقط.
+   • شكل الصفحات مأخوذ من النموذج الأولي المعتمد؛ الأرقام كلها من بيانات النظام الفعلية.
+   • المصدر: ui-v2/m360v2.js — يُحقن في index.html بسكربت البناء (بعد m360v2-viz.js).
+   ============================================================ */
+(function(){
+'use strict';
+var H=document.documentElement;
+function $(id){return document.getElementById(id);}
+
+/* من عاد إلى الواجهة السابقة بنفسه: رابط صغير أسفل الرئيسية للرجوع إلى الجديدة. من لم يجرّبها لا يتغيّر عليه شيء. */
+if(H.getAttribute('data-ui')!=='v2'){
+  try{
+    if(localStorage.getItem('m360_ui')==='v1'){
+      var hf=document.querySelector('#homeOverlay .home-foot');
+      if(hf&&!$('m2TryNew')){
+        var a0=document.createElement('a');a0.id='m2TryNew';a0.href='?ui=v2';a0.textContent='الواجهة الجديدة';
+        a0.style.cssText='color:#2dd4bf;font-weight:700;text-decoration:none;cursor:pointer';
+        hf.appendChild(document.createTextNode(' · '));hf.appendChild(a0);
+      }
+    }
+  }catch(e){}
+  return;
+}
+if(window.M360V2)return;
+var VIZ=window.M360V2VIZ||null;
+
+/* ---------- أدوات صغيرة ---------- */
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function num(n){try{return Number(n||0).toLocaleString('en-US');}catch(e){return String(n);}}
+function clean(t){return String(t==null?'':t).replace(/\s+/g,' ').trim().replace(/^[^؀-ۿA-Za-z0-9]+/,'').trim();}
+function vis(el){try{return !!el&&getComputedStyle(el).display!=='none';}catch(e){return false;}}
+function sess(){try{if(typeof SESSION!=='undefined'&&SESSION)return SESSION;}catch(e){}return window.SESSION||null;}
+function role(){var s=sess();return (s&&s.role)||'';}
+function isEn(){try{return typeof m360GetLang==='function'&&m360GetLang()==='en';}catch(e){return false;}}
+/* ترجمة عبارة عند العرض بالإنجليزية (من قاموس النظام نفسه)؛ بالعربية تُعاد كما هي */
+function t(s){try{if(isEn()&&typeof window.m360T==='function')return window.m360T(s);}catch(e){}return s;}
+function hp(k){try{return typeof hasPerm==='function'?!!hasPerm(k):true;}catch(e){return false;}}
+function bodyHas(c){return document.body.classList.contains(c);}
+function click(id){var b=$(id);if(b)b.click();}
+function cardOf(k){return document.querySelector('#homeOverlay .home-card[data-sec="'+k+'"]');}
+function isBranch(){var s=sess();return !!(s&&s.role==='branch'&&s.city&&s.city!=='*');}
+function nb(x){try{return normBranch(x);}catch(e){return String(x||'').trim();}}
+function brLabel(k){try{return dashBranchLabel(k);}catch(e){return k;}}
+function today(){try{return localTodayISO();}catch(e){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}}
+function isoAdd(iso,n){var p=String(iso).split('-');var d=new Date(+p[0],+p[1]-1,+p[2]+n);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
+function daysBetween(a,b){var pa=a.split('-'),pb=b.split('-');return Math.round((new Date(+pb[0],+pb[1]-1,+pb[2])-new Date(+pa[0],+pa[1]-1,+pa[2]))/864e5);}
+function dayList(from,to){var out=[],n=daysBetween(from,to);for(var i=0;i<=n&&i<400;i++)out.push(isoAdd(from,i));return out;}
+function dm(iso){var p=String(iso).split('-');return (+p[2])+'/'+(+p[1]);}
+function durTxt(ms){ms=Math.max(0,ms||0);var m=Math.floor(ms/60000),h=Math.floor(m/60);m=m%60;var d=Math.floor(h/24);
+  if(isEn())return d?(d+'d '+(h%24)+'h'):(h+'h '+('0'+m).slice(-2)+'m');
+  return d?(d+' يوم '+(h%24)+' س'):(h+'س '+('0'+m).slice(-2)+'د');}
+/* مسمّى الدور كما يعرضه النظام الحالي؛ وإن كان نص الرئيسية القديم عامًّا («فرع *») يؤخذ من مسمّى الصلاحية في النظام */
+function roleTitle(){
+  var hr=$('homeRole'),tx=hr?String(hr.textContent||'').trim():'';
+  if(!tx||tx.indexOf('*')>=0){
+    var lk=tx.indexOf('🔐')>=0?' 🔐':''; /* علامة «دخول عبر المصادقة المركزية» تبقى كما يعرضها النظام */
+    var rl=$('roleLabel'),x=rl?String(rl.textContent||'').replace(/\s*\([^)]*\)/g,'').trim():'';if(x)tx=x+lk;
+  }
+  return tx;
+}
+
+/* ---------- أيقونات (من النموذج المعتمد) ---------- */
+var IC={
+  home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',
+  grid:'<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+  radar:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/>',
+  atm:'<rect x="4" y="3" width="16" height="18" rx="2"/><rect x="7" y="6" width="10" height="6" rx="1"/><path d="M8 16h8M10 19h4"/>',
+  vault:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="12" r="4"/><path d="M12 8v1M12 15v1M8 12h1M15 12h1"/>',
+  truck:'<path d="M3 6h11v10H3z"/><path d="M14 9h4l3 3v4h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+  wrench:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.6-.4-.4-2.6z"/>',
+  lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  brief:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',
+  shield:'<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  layers:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+  chart:'<path d="M3 21h18"/><rect x="5" y="11" width="3" height="7"/><rect x="11" y="6" width="3" height="12"/><rect x="17" y="13" width="3" height="5"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
+  menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
+  logout:'<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/>',
+  check:'<path d="M5 12l5 5 9-10"/>',
+  alert:'<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  refresh:'<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  users:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20a7 7 0 0 1 14 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 13.5a6 6 0 0 1 4 6.5"/>',
+  cash:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.01M18 12h.01"/>',
+  back:'<path d="M9 14l-5-5 5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
+  key:'<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M13.5 9.5l2.5 2.5"/>',
+  cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  pin:'<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+  list:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
+  bank:'<path d="M3 10l9-6 9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18"/>',
+  screen:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'
+};
+function ic(n,s){s=s||18;return '<svg class="m2-ic" viewBox="0 0 24 24" width="'+s+'" height="'+s+'" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(IC[n]||'')+'</svg>';}
+
+/* ---------- عبارات الواجهة الجديدة → القاموس الإنجليزي (تُضاف فقط إن لم تكن موجودة) ---------- */
+function addWords(T){try{var D=window.M360_I18N=window.M360_I18N||{};Object.keys(T).forEach(function(k){if(!Object.prototype.hasOwnProperty.call(D,k))D[k]=T[k];});}catch(e){}}
+addWords({
+  'نظرة عامة':'Overview','العمليات':'Operations','الإدارة':'Administration',
+  'الرئيسية':'Home','القائمة':'Menu','القائمة الرئيسية':'Main menu',
+  'الواجهة السابقة':'Previous interface','تسجيل الخروج':'Sign out',
+  'الواجهة الجديدة':'New interface','نسخة تجريبية':'Pilot',
+  'مرحبًا':'Welcome','صباح الخير':'Good morning','مساء الخير':'Good evening','تحديث':'Refresh','آخر تحديث':'Last updated',
+  'هذا ملخص يومك عبر الأقسام المتاحة لك.':'Your day across the sections available to you.',
+  'لوحة الإدارة التنفيذية':'Executive dashboard','لوحة الإدارة':'Executive view','مركز المراقبة':'Control center',
+  'الصرافات في نطاقك':'ATMs in your scope','عدد الفروع':'Branches','الفرع':'Branch',
+  'تغذيات اليوم':"Today's replenishments",'نسبة التنفيذ':'Completion','لم تُنفّذ':'Not executed',
+  'منجز حتى الآن':'done so far','لا توجد خطة معتمدة لليوم':'No approved plan for today',
+  'أعطال قائمة':'Open faults','تجاوزت المهلة':'Over SLA','بانتظار تكليف':'Awaiting assignment','لا أعطال قائمة':'No open faults',
+  'متجاوزة للمهلة':'over the 2-hour SLA','كلها ضمن المهلة':'All within the SLA',
+  'جاهزية المصفحات':'Armoured fleet readiness','نسبة الجاهزية':'Readiness','غير جاهزة':'Not ready','جاهزية':'readiness',
+  'جارٍ التحميل':'Loading','تعذّر التحميل':'Could not load',
+  'أقسامك':'Your sections','قسمًا متاحًا لك':'sections available to you','تنبيهات':'Alerts','لا تنبيهات حاليًا':'No alerts right now',
+  'بانتظار المعالجة':'Awaiting action','أقدم الأعطال القائمة في نطاقك':'Oldest open faults in your scope',
+  'متجاوز':'Over SLA','ضمن المهلة':'Within SLA','بلا تكليف':'Unassigned','منذ':'for',
+  'تنفيذ تغذية اليوم حسب الفرع':"Today's replenishment by branch",'من مركز المراقبة والتحكم':'From the monitoring and control center',
+  'آخر العمليات':'Latest operations','من سجل التدقيق':'From the audit log','لا عمليات مسجّلة':'No operations recorded',
+  'المخطط يوميًا — آخر 14 يومًا':'Planned per day — last 14 days','الأعطال المسجّلة يوميًا — آخر 14 يومًا':'Faults logged per day — last 14 days',
+  'جهازًا':'ATMs','عطلًا قائمًا':'open faults','جاهزة من':'ready of','موظفًا':'employees','تنبيهًا':'alerts','اليوم':'today','من':'of',
+  'أعطال تجاوزت المهلة الزمنية':'Faults over the SLA',
+  'أعطال بانتظار تكليف موظفين':'Faults awaiting staff assignment',
+  'تغذيات سُجّلت «لم تُنفّذ» اليوم':'Replenishments marked “not executed” today',
+  'تنبيهات القنوات الإلكترونية':'Electronic channels alerts',
+  'أيام على انتهاء ترخيص المنصة':'Days until the platform licence expires',
+  'إدارة المستخدمين — تقنية المعلومات':'User management — IT','أعطال الصرافات':'ATM Faults',
+  'المساندة: تسجيل الأعطال واعتمادها · الفرع: تكليف موظفي الصيانة · المراقبة: المتابعة والتحقق الأمني · المؤشر الزمني (ساعتان) وأداء الفروع.':'Support: log and approve faults · Branch: assign maintenance staff · Monitoring: follow-up and security verification · 2-hour SLA indicator and branch performance.',
+  'العودة إلى الواجهة السابقة؟ يمكنك الرجوع إلى الواجهة الجديدة من الرابط أسفل الصفحة الرئيسية.':'Return to the previous interface? You can come back to the new one from the link at the bottom of the home page.',
+  'سيُعاد تحميل الصفحة لتغيير اللغة. متابعة؟':'The page will reload to change the language. Continue?'
+});
+
+/* ---------- تعريف الأقسام: الأيقونة والمجموعة ---------- */
+var SEC={
+  atm:{ic:'atm',g:'ops'},cit:{ic:'cash',g:'ops'},fleet:{ic:'truck',g:'ops'},mon:{ic:'radar',g:'ops'},
+  cc:{ic:'vault',g:'ops'},recon:{ic:'layers',g:'ops'},mf:{ic:'wrench',g:'ops'},ec:{ic:'lock',g:'ops'},
+  users:{ic:'users',g:'adm'},emp:{ic:'brief',g:'adm'},lic:{ic:'shield',g:'adm'}
+};
+var GROUPS=[['ov','نظرة عامة','Overview'],['ops','العمليات','Operations'],['adm','الإدارة','Administration']];
+function gName(g){return isEn()?g[2]:g[1];}
+
+function licOpen(){var o=$('licOverlay');return !!(o&&o.style.display&&o.style.display!=='none');}
+function activeKey(){
+  if(licOpen())return 'lic';
+  if(bodyHas('exec-open'))return 'exec';
+  if(bodyHas('mf-open'))return 'mf';
+  if(bodyHas('ec-open'))return 'ec';
+  if(bodyHas('dash-open'))return 'dash';
+  if(bodyHas('cc-open'))return 'cc';
+  if(bodyHas('recon-open'))return 'recon';
+  if(bodyHas('mon-open'))return 'mon';
+  if(bodyHas('um-open'))return 'users';
+  if(bodyHas('emp-open'))return 'emp';
+  if(bodyHas('it-open'))return 'it';
+  if(bodyHas('fleet-open'))return 'fleet';
+  if(bodyHas('soon-open'))return 'cit';
+  if(bodyHas('atm-open'))return 'atm';
+  return 'home';
+}
+
+/* عناصر القائمة = ما يظهر فعلًا لهذا المستخدم في الرئيسية الحالية (نفس قواعد الأدوار) */
+function navModel(){
+  var items=[{k:'home',g:'ov',ic:'home',lbl:'الرئيسية'}];
+  var dr=document.querySelector('#homeOverlay .home-dash-row');
+  if(vis(dr)){
+    var eb=$('homeExecBtn'),db=$('homeDashBtn');
+    /* «الداشبورد الرئيسي الموحّد» الحالي نفسه، بمسمّى النموذج المعتمد وشكله */
+    if(vis(db))items.push({k:'dash',g:'ov',ic:'grid',lbl:'لوحة الإدارة التنفيذية'});
+    if(vis(eb))items.push({k:'exec',g:'ov',ic:'screen',lbl:clean(eb.textContent)});
+  }
+  var cards=document.querySelectorAll('#homeOverlay .home-card[data-sec]');
+  for(var i=0;i<cards.length;i++){
+    var c=cards[i];if(!vis(c))continue;
+    var k=c.getAttribute('data-sec'),d=SEC[k]||{ic:'grid',g:'ops'};
+    var h2=c.querySelector('h2'),en=c.querySelector('.home-en'),p=c.querySelector('p');
+    var enT='';try{enT=(en&&en.firstChild&&en.firstChild.nodeType===3)?en.firstChild.nodeValue:'';}catch(e){}
+    items.push({k:k,g:d.g,ic:d.ic,lbl:clean(h2?h2.textContent:k),en:clean(enT),desc:clean(p?p.textContent:''),card:true});
+  }
+  if(role()==='it')items.push({k:'it',g:'adm',ic:'gear',lbl:'إدارة المستخدمين — تقنية المعلومات'});
+  return items;
+}
+function navHas(k){for(var i=0;i<NAV.length;i++){if(NAV[i].k===k)return true;}return false;}
+
+/* الخروج من القسم المفتوح بدوال إغلاقه الأصلية (كما يفعل زر «رجوع» فيه) ثم العودة للرئيسية */
+function leaveAll(){
+  try{if(licOpen()&&typeof licHide==='function')licHide();}catch(e){}
+  try{if(bodyHas('fdb-open'))click('fdbClose');}catch(e){}
+  try{var sq=$('sqOverlay');if(sq&&sq.classList.contains('on'))click('sqClose');}catch(e){}
+  try{if(bodyHas('mf-open')&&typeof mfClose==='function')mfClose();}catch(e){}
+  try{if(bodyHas('ec-open')&&typeof ecClose==='function')ecClose();}catch(e){}
+  try{if(bodyHas('dash-open'))click('dashClose');}catch(e){}
+  try{if(bodyHas('exec-open')&&typeof execHide==='function')execHide();}catch(e){}
+  try{if(bodyHas('mon-open')&&typeof monHide==='function')monHide();}catch(e){}
+  try{if(bodyHas('cc-open')&&typeof ccHide==='function')ccHide();}catch(e){}
+  try{if(bodyHas('recon-open')&&typeof rcHide==='function')rcHide();}catch(e){}
+  try{if(bodyHas('it-open'))document.body.classList.remove('it-open');}catch(e){}
+  try{if(typeof showHome==='function')showHome();}catch(e){}
+}
+function clearGo(){if(H.hasAttribute('data-m2go'))H.removeAttribute('data-m2go');}
+function go(k){
+  clearGo();
+  closeDrawer();
+  var cur=activeKey();
+  if(k===cur)return;
+  leaveAll();
+  if(k==='home')return;
+  if(k==='exec'){click('homeExecBtn');return;}
+  /* اللوحة الحالية تُفتح فوق قسم الصراف بعد لحظة: علامة مؤقتة تمنع ظهور القسم خاطفًا قبل اللوحة (شكل فقط، تُزال تلقائيًا) */
+  if(k==='dash'){H.setAttribute('data-m2go','dash');setTimeout(clearGo,1600);click('homeDashBtn');return;}
+  if(k==='it'){try{if(typeof itShow==='function')itShow();}catch(e){}return;}
+  var c=cardOf(k);if(c)c.click();
+}
+
+/* ---------- مكوّنات العرض المشتركة (بشكل النموذج المعتمد) ---------- */
+/* بطاقة مؤشر: عنوان · قيمة · سطر حالة · خط بياني. القيم المركّبة تُمرَّر HTML جاهزًا (مهرَّبًا من المستدعي). */
+function kpiCard(o){
+  var tag=o.go?'button':'div';
+  return '<'+tag+(o.go?(' type="button" data-go="'+esc(o.go)+'"'):'')+' class="m2-card m2-kpi '+(o.cls||'')+'">'+
+    '<div class="m2-kl">'+(o.ic?ic(o.ic,16):'')+'<span>'+esc(t(o.lbl))+'</span></div>'+
+    '<div class="m2-kv">'+o.val+(o.unit?('<small>'+o.unit+'</small>'):'')+'</div>'+
+    (o.delta?('<div class="m2-dl '+(o.tone||'')+'">'+o.delta+'</div>'):'')+
+    (o.sub?('<div class="m2-ks">'+o.sub+'</div>'):'')+
+    (o.sp?('<div class="m2-spark"'+(o.spTip?(' title="'+esc(t(o.spTip))+'"'):'')+'>'+o.sp+'</div>'):'')+
+  '</'+tag+'>';
+}
+function cardBox(title,body,o){
+  o=o||{};
+  return '<section class="m2-card '+(o.cls||'')+'"'+(o.id?(' id="'+o.id+'"'):'')+'>'+
+    (title?('<div class="m2-ch"><h3>'+esc(t(title))+'</h3>'+(o.sub?('<span class="m2-sub">'+o.sub+'</span>'):'')+(o.right?('<div class="m2-r">'+o.right+'</div>'):'')+'</div>'):'')+body+'</section>';
+}
+function badge(txt,cls){return '<span class="m2-badge '+(cls||'')+'">'+esc(txt)+'</span>';}
+function legend(parts){return '<div class="m2-legend">'+parts.map(function(p){return '<span><i style="background:'+p.c+'"></i>'+esc(p.l)+'</span>';}).join('')+'</div>';}
+function pair(lbl,val,cls){return '<span class="m2-pair"><span>'+esc(t(lbl))+'</span><b'+(cls?(' class="'+cls+'"'):'')+'>'+esc(val)+'</b></span>';}
+function setHTML(el,h){if(el&&el.getAttribute('data-h')!==h){el.setAttribute('data-h',h);el.innerHTML=h;}}
+function show(el,on){if(el){var d=on?'':'none';if(el.style.display!==d)el.style.display=d;}}
+
+/* ---------- قراءات خفيفة مشتركة (قراءة فقط · تُحفظ 10 دقائق في الذاكرة) ---------- */
+var TTL=10*60*1000,CACHE={};
+function cached(key,fn,force){
+  var c=CACHE[key];
+  if(!force&&c&&(Date.now()-c.t)<TTL)return c.p;
+  var p=Promise.resolve().then(fn);
+  CACHE[key]={t:Date.now(),p:p};
+  p.then(null,function(){if(CACHE[key]&&CACHE[key].p===p)delete CACHE[key];});
+  return p;
+}
+function cloud(){try{return typeof cloudOn==='function'&&cloudOn()&&typeof cloudSelectAll==='function';}catch(e){return false;}}
+/* من يحق له رؤية أرقام تنفيذ التغذية: صلاحية مركز المراقبة أو الشاشة التنفيذية (كما في الرئيسية) */
+function execVisible(){return can('mon')||execOk();}
+/* تنفيذ اليوم: نفس دالة الشاشة التنفيذية ومركز المراقبة (الخطط المعتمدة + حالات التنفيذ) */
+function execToday(force){var d=today();return cached('exec|'+d,function(){return monExecStats(d);},force);}
+/* سجل التغذيات المعتمدة (تاريخ · فرع · عدد الأجهزة · عدد الفرق) لمدى محدد — نفس جدول اللوحة الحالية لكن بمدى محدود */
+function feedLog(from,to,force){
+  return cached('feed|'+from+'|'+to,async function(){
+    var rows=null;
+    if(cloud()){
+      var r=await cloudSelectAll('feedings','select=date,city,devices,teams&date=gte.'+from+'&date=lte.'+to+'&order=date.asc');
+      if(Array.isArray(r))rows=r.map(function(x){return {d:x.date,c:x.city,n:x.devices||0,teams:x.teams||0};});
+    }
+    if(!rows){rows=[];try{rows=(getLog()||[]).filter(function(e){return e.d>=from&&e.d<=to;});}catch(e){}}
+    return rows;
+  },force);
+}
+/* عدد الأجهزة المسجّلة «تمت» في مركز المراقبة لكل يوم وفرع (المفتاح فقط — أخف قراءة ممكنة) */
+function doneLog(from,to,force){
+  return cached('done|'+from+'|'+to,async function(){
+    var map={};
+    function add(k){var p=String(k).split('|');if(p.length<3)return;var d=p[0],b=p[1];if(d<from||d>to)return;(map[d]=map[d]||{})[b]=((map[d]||{})[b]||0)+1;}
+    if(cloud()){
+      var r=await cloudSelectAll('feeding_status','select=k&status=eq.done&date=gte.'+from+'&date=lte.'+to+'&or=(deleted.is.null,deleted.is.false)&order=k.asc',{key:'k'});
+      if(Array.isArray(r))r.forEach(function(x){add(x.k);});
+    }else{
+      try{var loc=monLocalGet()||{};Object.keys(loc).forEach(function(k){if(loc[k]&&loc[k].s==='done')add(k);});}catch(e){}
+    }
+    return map;
+  },force);
+}
+/* حالة المصفحات الآن حسب الفرع (نفس تجميع قسم الأسطول): من بيانات القسم إن كانت محمّلة من السحابة،
+   وإلا قراءة خفيفة (الفرع + الحالة فقط). البيانات المبدئية المضمّنة في الملف لا تُستخدم هنا أبدًا.
+   ملاحظة: اللقطات اليومية المحفوظة للأسطول لا تُرسم كاتجاه لأنها غير متّسقة بين يوم وآخر. */
+function fleetNow(force){
+  return cached('fleet|now',async function(){
+    var v=null;
+    try{if(typeof FLEET_CLOUD!=='undefined'&&FLEET_CLOUD&&typeof FLEET!=='undefined'&&FLEET&&Array.isArray(FLEET.vehicles))v=FLEET.vehicles;}catch(e){}
+    if(!v){
+      if(!cloud())throw new Error('offline');
+      var rows=await cloudSelectAll('fleet_vehicles','select=id,branch,status&deleted=eq.false&order=id');
+      if(!Array.isArray(rows)||!rows.length)throw new Error('empty');
+      v=rows.map(function(r){return {branch:r.branch||'',status:String(r.status||'').trim()};});
+    }
+    var map={},out=[];
+    v.forEach(function(x){
+      var canon=fleetBranchCanon(x.branch)||'غير محدد',key=fleetBranchKey(canon),r=map[key];
+      if(!r){r=map[key]={key:key,branch:canon,total:0,ok:0};out.push(r);}
+      r.total++;if(vehIsOperational(x))r.ok++;
+    });
+    out.sort(function(a,b){return b.total-a.total;});
+    return out;
+  },force);
+}
+/* مفتاح فرع المستخدم بصيغة قسم الأسطول */
+function fleetKeyOf(name){try{return fleetBranchKey(fleetBranchCanon(name)||name);}catch(e){return String(name||'');}}
+
+/* ---------- بناء الهيكل ---------- */
+function build(){
+  if($('m2Side'))return;
+  var side=document.createElement('aside');side.id='m2Side';side.setAttribute('aria-label','القائمة الرئيسية');
+  side.innerHTML='<div class="m2-brand"><b>مسار</b><span class="m2-b360">360</span></div>'+
+    '<nav class="m2-nav" id="m2Nav"></nav>'+
+    '<div class="m2-foot">'+
+      '<button type="button" class="m2-item" id="m2Perm" title="فحص صلاحياتي" style="display:none">'+ic('key')+'<span class="m2-lbl">فحص صلاحياتي</span></button>'+
+      '<button type="button" class="m2-item" id="m2Old" title="الواجهة السابقة">'+ic('back')+'<span class="m2-lbl">الواجهة السابقة</span></button>'+
+      '<button type="button" class="m2-item" id="m2Out" title="تسجيل الخروج">'+ic('logout')+'<span class="m2-lbl">تسجيل الخروج</span></button>'+
+      '<div class="m2-ver"><span>الواجهة الجديدة</span> · <span>نسخة تجريبية</span></div>'+
+    '</div>';
+  var top=document.createElement('header');top.id='m2Top';
+  top.innerHTML='<button type="button" class="m2-ib" id="m2Menu" title="القائمة" aria-label="القائمة">'+ic('menu',20)+'</button>'+
+    '<div class="m2-title"><b id="m2Title"></b><small id="m2Crumb"></small></div>'+
+    '<div class="m2-sp"></div>'+
+    '<div class="m2-date" id="m2Date"></div>'+
+    '<div class="m2-seg" id="m2Lang" role="group"><button type="button" data-l="ar">ع</button><button type="button" data-l="en">EN</button></div>'+
+    '<div class="m2-me" id="m2Me"><div class="m2-av" id="m2Av"></div><div><b id="m2User" dir="auto"></b><small id="m2Role"></small></div></div>';
+  var scrim=document.createElement('div');scrim.id='m2Scrim';
+  document.body.appendChild(side);document.body.appendChild(top);document.body.appendChild(scrim);
+
+  $('m2Nav').addEventListener('click',function(e){var b=e.target.closest?e.target.closest('.m2-item'):null;if(b&&b.getAttribute('data-k'))go(b.getAttribute('data-k'));});
+  $('m2Out').onclick=function(){closeDrawer();click('homeLogout');};
+  /* أداة «فحص صلاحياتي» الحالية (للمشرف العام): زرّها العائم يُخفى في الواجهة الجديدة ويُستدعى من هنا كما هو */
+  $('m2Perm').onclick=function(){closeDrawer();click('permDbgBtn');};
+  $('m2Old').onclick=function(){
+    if(!confirm('العودة إلى الواجهة السابقة؟ يمكنك الرجوع إلى الواجهة الجديدة من الرابط أسفل الصفحة الرئيسية.'))return;
+    try{localStorage.setItem('m360_ui','v1');}catch(e){}
+    location.reload();
+  };
+  $('m2Menu').onclick=function(){
+    if(isMobile()){H.classList.toggle('m2-nav-open');return;}
+    setMini(H.getAttribute('data-m2sb')!=='mini',true);
+  };
+  scrim.onclick=closeDrawer;
+  $('m2Lang').addEventListener('click',function(e){
+    var b=e.target.closest?e.target.closest('button'):null;if(!b)return;
+    var l=b.getAttribute('data-l'),cur=isEn()?'en':'ar';if(l===cur)return;
+    if(!confirm('سيُعاد تحميل الصفحة لتغيير اللغة. متابعة؟'))return;
+    try{if(typeof m360SetLang==='function')m360SetLang(l);}catch(e2){}
+    location.reload();
+  });
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeDrawer();});
+
+  var ho=$('homeOverlay');
+  if(ho&&!$('m2Home')){
+    var h=document.createElement('div');h.id='m2Home';h.className='m2-page';
+    h.innerHTML=
+      '<div class="m2-ph"><div><div class="m2-crumb" id="m2HiCrumb"></div>'+
+        '<h1><span id="m2Greet"></span><span id="m2Sep">، </span><span id="m2Hi" dir="auto"></span></h1>'+
+        '<p>هذا ملخص يومك عبر الأقسام المتاحة لك.</p></div>'+
+        '<div class="m2-acts"><span class="m2-upd" id="m2Upd"></span>'+
+          '<button type="button" class="m2-btn" id="m2Refresh">'+ic('refresh',16)+'<span>تحديث</span></button>'+
+          '<button type="button" class="m2-btn" id="m2GoDash" data-go="dash" style="display:none">'+ic('grid',16)+'<span>لوحة الإدارة</span></button>'+
+          '<button type="button" class="m2-btn m2-pri" id="m2GoMon" data-go="mon" style="display:none">'+ic('radar',16)+'<span>مركز المراقبة</span></button>'+
+        '</div></div>'+
+      '<div class="m2-g m2-g4 m2-mb" id="m2Kpis"></div>'+
+      '<div class="m2-g m2-gmain m2-mb">'+
+        '<section class="m2-card"><div class="m2-ch"><h3>أقسامك</h3><span class="m2-sub" id="m2ModsSub"></span></div><div class="m2-g m2-g3" id="m2Mods"></div></section>'+
+        '<div class="m2-g m2-side">'+
+          '<section class="m2-card" id="m2PendCard" style="display:none"><div class="m2-ch"><h3>بانتظار المعالجة</h3><div class="m2-r" id="m2PendN"></div></div><div class="m2-list" id="m2Pend"></div></section>'+
+          '<section class="m2-card"><div class="m2-ch"><h3>تنبيهات</h3></div><div class="m2-list" id="m2Alerts"></div></section>'+
+        '</div>'+
+      '</div>'+
+      '<div class="m2-g m2-g2" id="m2Row3">'+
+        '<section class="m2-card" id="m2BrCard" style="display:none"><div class="m2-ch"><h3>تنفيذ تغذية اليوم حسب الفرع</h3><span class="m2-sub">من مركز المراقبة والتحكم</span></div><div id="m2Br"></div></section>'+
+        '<section class="m2-card" id="m2ActCard" style="display:none"><div class="m2-ch"><h3>آخر العمليات</h3><span class="m2-sub">من سجل التدقيق</span></div><div class="m2-tl" id="m2Act"></div></section>'+
+      '</div>'+
+      '<div class="m2-homefoot" id="m2HomeFoot"></div>';
+    ho.appendChild(h);
+    h.addEventListener('click',function(e){var b=e.target.closest?e.target.closest('[data-go]'):null;if(b)go(b.getAttribute('data-go'));});
+    $('m2Refresh').onclick=function(){loadKpis(true);};
+    try{var of=ho.querySelector('.home-foot');var ft=(of&&of.firstChild&&of.firstChild.nodeType===3)?of.firstChild.nodeValue:'';$('m2HomeFoot').textContent=String(ft).replace(/[\s·]+$/,'');}catch(e){}
+  }
+}
+function isMobile(){try{return window.matchMedia('(max-width:900px)').matches;}catch(e){return window.innerWidth<=900;}}
+function closeDrawer(){H.classList.remove('m2-nav-open');}
+function setMini(on,save){
+  if(on)H.setAttribute('data-m2sb','mini');else H.removeAttribute('data-m2sb');
+  if(save){try{localStorage.setItem('m360_sb',on?'mini':'full');}catch(e){}}
+  setTimeout(function(){try{if(typeof map!=='undefined'&&map&&map.invalidateSize)map.invalidateSize();}catch(e){}try{window.dispatchEvent(new Event('resize'));}catch(e2){}},60);
+}
+
+/* ---------- رسم القائمة والشريط العلوي ---------- */
+var NAV=[],navSig='';
+function renderNav(){
+  NAV=navModel();
+  var sig=role()+'#'+NAV.map(function(x){return x.k+':'+x.lbl;}).join('|');
+  var nav=$('m2Nav');if(!nav)return;
+  if(sig!==navSig){
+    navSig=sig;var h='';
+    GROUPS.forEach(function(g){
+      var its=NAV.filter(function(x){return x.g===g[0];});if(!its.length)return;
+      h+='<div class="m2-group">'+esc(gName(g))+'</div>';
+      its.forEach(function(x){h+='<button type="button" class="m2-item" data-k="'+esc(x.k)+'" title="'+esc(x.lbl)+'">'+ic(x.ic)+'<span class="m2-lbl">'+esc(x.lbl)+'</span><span class="m2-cnt" data-cnt="'+esc(x.k)+'"></span></button>';});
+    });
+    nav.innerHTML=h;
+  }
+  var cur=activeKey();
+  /* أثناء فتح لوحة الإدارة (تمرّ لحظةً بقسم الصراف) يبقى تمييز القائمة والعنوان على اللوحة */
+  if(cur==='atm'&&H.getAttribute('data-m2go')==='dash')cur='dash';
+  var bs=nav.querySelectorAll('.m2-item');
+  for(var i=0;i<bs.length;i++){var on=bs[i].getAttribute('data-k')===cur;bs[i].classList.toggle('m2-on',on);if(on)bs[i].setAttribute('aria-current','page');else bs[i].removeAttribute('aria-current');}
+  paintCounts();
+  /* علامة القسم المفتوح على الجذر: تُستخدم لتنسيق رأس الصفحة فقط */
+  if(H.getAttribute('data-m2page')!==cur)H.setAttribute('data-m2page',cur);
+  return cur;
+}
+function setCnt(k,n){var e=document.querySelector('#m2Nav [data-cnt="'+k+'"]');if(e){var tx=(n&&n>0)?String(n):'';if(e.textContent!==tx)e.textContent=tx;}}
+function ecCount(){try{var e=document.querySelector('#homeOverlay .home-card.ec .ec-cnt');var m=e?/(\d+)/.exec(e.textContent||''):null;return m?parseInt(m[1],10):0;}catch(e2){return 0;}}
+function paintCounts(){
+  if(K.mf&&K.mf.ok)setCnt('mf',K.mf.v.active);
+  if(vis(cardOf('ec')))setCnt('ec',ecCount());
+}
+function renderTop(cur){
+  var it=null;for(var i=0;i<NAV.length;i++){if(NAV[i].k===cur){it=NAV[i];break;}}
+  var title=it?it.lbl:'',grp='';
+  if(it){for(var j=0;j<GROUPS.length;j++){if(GROUPS[j][0]===it.g)grp=gName(GROUPS[j]);}}
+  var tt=$('m2Title'),c=$('m2Crumb');
+  if(tt&&tt.getAttribute('data-v')!==title){tt.setAttribute('data-v',title);tt.textContent=title;}
+  if(c&&c.getAttribute('data-v')!==grp){c.setAttribute('data-v',grp);c.textContent=grp;}
+  var s=sess()||{},u=String(s.u||'');
+  var ue=$('m2User');if(ue&&ue.textContent!==u)ue.textContent=u;
+  var av=$('m2Av');if(av){var ch=u?u.charAt(0):'';if(av.textContent!==ch)av.textContent=ch;}
+  var rt=roleTitle();
+  var re=$('m2Role');if(re&&re.getAttribute('data-v')!==rt){re.setAttribute('data-v',rt);re.textContent=rt;re.title=rt;}
+  var de=$('m2Date');if(de){var ds=dateText();if(de.textContent!==ds)de.textContent=ds;}
+  var lg=$('m2Lang');if(lg){var en=isEn();var lb=lg.querySelectorAll('button');for(var q=0;q<lb.length;q++)lb[q].classList.toggle('m2-on',(lb[q].getAttribute('data-l')==='en')===en);}
+}
+function dateText(){
+  try{return new Date().toLocaleDateString(isEn()?'en-GB':'ar-SA-u-ca-gregory-nu-latn',{weekday:'long',day:'numeric',month:'long',year:'numeric'});}
+  catch(e){return today();}
+}
+
+/* ---------- الصفحة الرئيسية: الأرقام من بيانات النظام الفعلية وبنطاق المستخدم نفسه ---------- */
+var K={},kTime=0,kBusy=false,kTimer=0;
+
+/* من يحق له رؤية رقم كل مؤشر: البطاقة ظاهرة له + نفس صلاحية دخول القسم */
+function can(k){
+  if(!vis(cardOf(k)))return false;
+  try{
+    if(k==='atm')return hp('atm');
+    if(k==='fleet')return hp('fleet');
+    if(k==='mon')return hp(role()==='branch'?'monbr':'mon');
+    if(k==='mf'){var md=(typeof mfDefaultMode==='function')?mfDefaultMode():'sup';var pk={sup:'mf',branch:'mfbr',mon:'mfmon',dash:'dash'}[md];return pk?hp(pk):false;}
+    if(k==='ec')return (typeof ecCanView==='function')?!!ecCanView():hp('ec');
+    if(k==='emp')return true;
+  }catch(e){}
+  return false;
+}
+function execOk(){for(var i=0;i<NAV.length;i++){if(NAV[i].k==='exec')return hp('exec');}return false;}
+function dashOk(){return navHas('dash')&&hp('dash');}
+function kpiDefs(){
+  var a=[];
+  if(can('atm'))a.push({k:'atm',go:'atm',ic:'atm',lbl:'الصرافات في نطاقك'});
+  if(can('mon'))a.push({k:'feed',go:'mon',ic:'cal',lbl:'تغذيات اليوم'});
+  else if(execOk())a.push({k:'feed',go:'exec',ic:'cal',lbl:'تغذيات اليوم'});
+  if(can('mf'))a.push({k:'mf',go:'mf',ic:'wrench',lbl:'أعطال قائمة'});
+  if(can('fleet'))a.push({k:'fleet',go:'fleet',ic:'truck',lbl:'جاهزية المصفحات'});
+  return a;
+}
+var LOAD={
+  /* عدد الأجهزة: نفس مصدر الشاشة التنفيذية (ATMS)، وللفرع أجهزة فرعه فقط */
+  atm:function(){
+    var list=[];try{if(typeof ATMS!=='undefined'&&Array.isArray(ATMS))list=ATMS;}catch(e){}
+    if(isBranch()){var b=nb(sess().city);return {n:list.filter(function(a){return nb(a.c)===b;}).length,branch:String(sess().city)};}
+    var nbr=0;try{nbr=activeBranchKeys().length;}catch(e){}
+    return {n:list.length,branches:nbr};
+  },
+  /* تغذيات اليوم: نفس دالة الشاشة التنفيذية monExecStats + سلسلة «المخطط» اليومية لآخر 14 يومًا من سجل التغذيات المعتمدة */
+  feed:async function(force){
+    var d=today(),st=await execToday(force),out;
+    if(isBranch()){var b=(st.byBranch||{})[nb(sess().city)]||{total:0,done:0,not:0};out={total:b.total|0,done:b.done|0,not:b.not|0};}
+    else{
+      out={total:st.total|0,done:st.done|0,not:(st.notList||[]).length};
+      out.by=Object.keys(st.byBranch||{}).map(function(k){var x=st.byBranch[k];return {nb:k,total:x.total|0,done:x.done|0,not:x.not|0};}).filter(function(x){return x.total>0;}).sort(function(a,b2){return b2.total-a.total;});
+    }
+    try{
+      var from=isoAdd(d,-13),rows=await feedLog(from,d,force),mine=isBranch()?nb(sess().city):'',by={};
+      rows.forEach(function(r){if(mine&&nb(r.c)!==mine)return;by[r.d]=(by[r.d]||0)+(r.n||0);});
+      out.sp=dayList(from,d).map(function(x){return by[x]!=null?by[x]:null;});
+    }catch(e){}
+    return out;
+  },
+  /* الأعطال: بيانات قسم الأعطال نفسها وبنطاق المستخدم (mfScoped) */
+  mf:async function(){
+    try{await mfSync();}catch(e){}
+    var all=mfScoped(mfAll()),act=all.filter(mfIsActive),d=today(),from=isoAdd(d,-13),by={};
+    all.forEach(function(f){if(f.fdate>=from&&f.fdate<=d)by[f.fdate]=(by[f.fdate]||0)+1;});
+    var now=(typeof mfNow==='function')?mfNow():Date.now();
+    var top=act.slice().sort(function(a,b2){return (Date.parse(a.rep)||0)-(Date.parse(b2.rep)||0);}).slice(0,4).map(function(f){
+      return {atm:f.atm||'',site:f.site||'',bank:f.bank||'',nb:f.nb||'',ms:Math.max(0,now-(Date.parse(f.rep)||now)),over:mfOver(f),un:!f.as||!f.as.length};});
+    return {active:act.length,over:act.filter(mfOver).length,un:act.filter(function(f){return !f.as||!f.as.length;}).length,
+      sp:dayList(from,d).map(function(x){return by[x]||0;}),top:top};
+  },
+  /* المصفحات: الحالة الحالية بنطاق المستخدم (فرعه فقط إن كان حساب فرع) */
+  fleet:async function(force){
+    var rows=await fleetNow(force),ck=isBranch()?fleetKeyOf(sess().city):'';
+    if(ck)rows=rows.filter(function(r){return r.key===ck;});
+    var tot=0,ok=0;rows.forEach(function(r){tot+=r.total;ok+=r.ok;});
+    return {total:tot,ok:ok};
+  },
+  /* آخر العمليات: نفس سجل التدقيق المعروض في لوحة المعلومات الحالية (لمن يملك صلاحيتها)، آخر 6 سجلات فقط */
+  act:async function(){
+    if(!cloud())return [];
+    var r=await cloudSelect('audit_log','select=ts,u,action,detail&order=ts.desc&limit=6');
+    return Array.isArray(r)?r:[];
+  }
+};
+function tone(p){return p>=80?'m2-ok':(p>=50?'m2-warn':'m2-bad');}
+function spk(vals,c){return (VIZ&&vals)?VIZ.spark(vals,{c:c}):'';}
+function tileOf(d){
+  var st=K[d.k],o={go:d.go,ic:d.ic,lbl:d.lbl};
+  if(!st){o.cls='m2-load';o.val='…';o.sub='<span>'+esc(t('جارٍ التحميل'))+'</span>';return o;}
+  if(!st.ok){o.cls='m2-err';o.val='—';o.sub='<span>'+esc(t('تعذّر التحميل'))+'</span>';return o;}
+  var v=st.v,pct;
+  if(d.k==='atm'){o.val=num(v.n);o.sub=v.branch?pair('الفرع',v.branch):pair('عدد الفروع',num(v.branches));return o;}
+  if(d.k==='feed'){
+    if(!v.total){o.val='—';o.sub='<span>'+esc(t('لا توجد خطة معتمدة لليوم'))+'</span>';}
+    else{
+      pct=Math.round(v.done/v.total*100);
+      o.val=num(v.done);o.unit='/ '+num(v.total);
+      o.delta='<b>'+pct+'%</b> <span>'+esc(t('منجز حتى الآن'))+'</span>';o.tone=tone(pct);
+      if(v.not)o.sub=pair('لم تُنفّذ',num(v.not),'m2-bad');
+    }
+    o.sp=spk(v.sp,'var(--m2-gold)');o.spTip='المخطط يوميًا — آخر 14 يومًا';return o;
+  }
+  if(d.k==='mf'){
+    o.val=num(v.active);
+    if(!v.active){o.delta='<span>'+esc(t('لا أعطال قائمة'))+'</span>';o.tone='m2-ok';}
+    else if(v.over){o.delta='<b>'+num(v.over)+'</b> <span>'+esc(t('متجاوزة للمهلة'))+'</span>';o.tone='m2-bad';}
+    else{o.delta='<span>'+esc(t('كلها ضمن المهلة'))+'</span>';o.tone='m2-ok';}
+    if(v.un)o.sub=pair('بانتظار تكليف',num(v.un),'m2-warn');
+    o.sp=spk(v.sp,'var(--m2-red)');o.spTip='الأعطال المسجّلة يوميًا — آخر 14 يومًا';return o;
+  }
+  if(d.k==='fleet'){
+    if(!v.total){o.val='—';return o;}
+    pct=Math.round(v.ok/v.total*100);
+    o.val=num(v.ok);o.unit='/ '+num(v.total);
+    o.delta='<b>'+pct+'%</b> <span>'+esc(t('جاهزية'))+'</span>';o.tone=pct>=80?'m2-ok':(pct>=60?'m2-warn':'m2-bad');
+    o.sub=pair('غير جاهزة',num(v.total-v.ok),(v.total-v.ok)?'m2-warn':'m2-ok');
+    return o;
+  }
+  o.val='';return o;
+}
+function paintKpis(){
+  var box=$('m2Kpis');if(!box)return;
+  var defs=kpiDefs(),h='';
+  /* عدد الأجهزة من الذاكرة مباشرة: يُحسب عند كل رسم بلا أي قراءة من الخادم */
+  try{if(defs.some(function(d){return d.k==='atm';}))K.atm={ok:true,v:LOAD.atm()};}catch(e){K.atm={ok:false};}
+  defs.forEach(function(d){h+=kpiCard(tileOf(d));});
+  setHTML(box,h);show(box,!!defs.length);
+}
+/* رقم حيّ صغير تحت اسم القسم (فقط حيث يوجد رقم حقيقي محمّل؛ وإلا يبقى الاسم الإنجليزي كما كان) */
+function modSub(x){
+  try{
+    if(x.k==='atm'&&K.atm&&K.atm.ok&&can('atm'))return '<b>'+num(K.atm.v.n)+'</b> '+esc(t('جهازًا'));
+    if(x.k==='mon'&&K.feed&&K.feed.ok&&can('mon')&&K.feed.v.total)return '<b>'+num(K.feed.v.done)+' / '+num(K.feed.v.total)+'</b> '+esc(t('اليوم'));
+    if(x.k==='mf'&&K.mf&&K.mf.ok&&can('mf'))return '<b>'+num(K.mf.v.active)+'</b> '+esc(t('عطلًا قائمًا'));
+    if(x.k==='fleet'&&K.fleet&&K.fleet.ok&&can('fleet')&&K.fleet.v.total)return '<b>'+num(K.fleet.v.ok)+'</b> '+esc(t('جاهزة من'))+' <b>'+num(K.fleet.v.total)+'</b>';
+    if(x.k==='ec'&&can('ec')){var n=ecCount();if(n)return '<b>'+num(n)+'</b> '+esc(t('تنبيهًا'));}
+    if(x.k==='emp'&&typeof EMPLOYEES!=='undefined'&&Array.isArray(EMPLOYEES)&&EMPLOYEES.length&&!isBranch())return '<b>'+num(EMPLOYEES.length)+'</b> '+esc(t('موظفًا'));
+  }catch(e){}
+  return x.en?('<bdi class="m2-en">'+esc(x.en)+'</bdi>'):'';
+}
+function paintMods(){
+  var box=$('m2Mods');if(!box)return;var h='',n=0;
+  NAV.forEach(function(x){
+    if(!x.card)return;n++;
+    h+='<button type="button" class="m2-mod" data-go="'+esc(x.k)+'"'+(x.desc?(' title="'+esc(x.desc)+'"'):'')+'><span class="m2-mi">'+ic(x.ic,20)+'</span><div><b>'+esc(x.lbl)+'</b><small>'+modSub(x)+'</small></div></button>';
+  });
+  setHTML(box,h);
+  setHTML($('m2ModsSub'),n?('<b>'+n+'</b> '+esc(t('قسمًا متاحًا لك'))):'');
+}
+function li(o){
+  return '<button type="button" class="m2-li" data-go="'+esc(o.go)+'"><span class="m2-lic '+(o.lvl||'')+'">'+ic(o.ic,16)+'</span><span class="m2-lt"><b>'+o.t+'</b>'+(o.s?('<small>'+o.s+'</small>'):'')+'</span>'+(o.r||'')+'</button>';
+}
+function paintPend(){
+  var card=$('m2PendCard'),box=$('m2Pend');if(!card||!box)return;
+  var on=!!(K.mf&&K.mf.ok&&can('mf')&&K.mf.v.top&&K.mf.v.top.length);
+  show(card,on);if(!on)return;
+  var h='';
+  K.mf.v.top.forEach(function(f){
+    h+=li({go:'mf',ic:f.over?'clock':'wrench',lvl:f.over?'m2-bad':'m2-warn',
+      t:'<bdi>'+esc(f.atm)+'</bdi>'+(f.site?(' — '+esc(f.site)):''),
+      s:esc([f.bank,brLabel(f.nb)].filter(Boolean).join(' · '))+' · '+esc(t('منذ'))+' '+esc(durTxt(f.ms)),
+      r:(f.un?badge(t('بلا تكليف'),'m2-b-amber'):'')+badge(t(f.over?'متجاوز':'ضمن المهلة'),f.over?'m2-b-red':'m2-b-green')});
+  });
+  setHTML(box,h);
+  setHTML($('m2PendN'),'<span class="m2-tag m2-t-gold">'+num(K.mf.v.active)+'</span>');
+}
+function paintAlerts(){
+  var box=$('m2Alerts');if(!box)return;var a=[];
+  if(K.mf&&K.mf.ok&&can('mf')){
+    if(K.mf.v.over)a.push({lvl:'m2-bad',ic:'clock',t:'أعطال تجاوزت المهلة الزمنية',n:K.mf.v.over,go:'mf'});
+    if(K.mf.v.un)a.push({lvl:'m2-warn',ic:'user',t:'أعطال بانتظار تكليف موظفين',n:K.mf.v.un,go:'mf'});
+  }
+  if(K.feed&&K.feed.ok&&K.feed.v.not){var fg=can('mon')?'mon':(execOk()?'exec':'');if(fg)a.push({lvl:'m2-warn',ic:'alert',t:'تغذيات سُجّلت «لم تُنفّذ» اليوم',n:K.feed.v.not,go:fg});}
+  if(can('ec')){var en=ecCount();if(en)a.push({lvl:'m2-warn',ic:'lock',t:'تنبيهات القنوات الإلكترونية',n:en,go:'ec'});}
+  try{
+    if(typeof isAdminUser==='function'&&isAdminUser()&&typeof licCurrentRow==='function'&&typeof licStatusOf==='function'){
+      var row=licCurrentRow(),ls=row?licStatusOf(row.data.lic):null;
+      if(ls&&ls.state==='soon')a.push({lvl:'m2-warn',ic:'shield',t:'أيام على انتهاء ترخيص المنصة',n:ls.days,go:'lic'});
+    }
+  }catch(e){}
+  var h='';
+  a.forEach(function(x){h+=li({go:x.go,ic:x.ic,lvl:x.lvl,t:esc(t(x.t)),r:'<span class="m2-an">'+num(x.n)+'</span>'});});
+  if(!h)h='<div class="m2-empty">'+ic('check',18)+'<span>'+esc(t('لا تنبيهات حاليًا'))+'</span></div>';
+  setHTML(box,h);
+}
+function paintBranches(){
+  var card=$('m2BrCard'),box=$('m2Br');if(!card||!box)return;
+  var on=!!(VIZ&&K.feed&&K.feed.ok&&K.feed.v.by&&K.feed.v.by.length>1);
+  show(card,on);if(!on)return;
+  var g=can('mon')?'mon':'';
+  setHTML(box,VIZ.hbars(K.feed.v.by.map(function(x){var p=Math.round(x.done/x.total*100);
+    return {l:brLabel(x.nb),v:p,t:p+'%',s:num(x.done)+' '+t('من')+' '+num(x.total),c:p>=80?'var(--m2-teal)':(p>=50?'var(--m2-amber)':'var(--m2-red)'),tip:brLabel(x.nb)+': '+num(x.done)+' '+t('من')+' '+num(x.total)+(x.not?(' · '+t('لم تُنفّذ')+': '+x.not):'')};}),{max:100}));
+  if(g)box.setAttribute('data-go',g);else box.removeAttribute('data-go');
+}
+function paintActs(){
+  var card=$('m2ActCard'),box=$('m2Act');if(!card||!box)return;
+  var on=!!(K.act&&K.act.ok&&dashOk()&&!isBranch());
+  show(card,on);if(!on)return;
+  var h='';
+  K.act.v.forEach(function(r){
+    var ts=String(r.ts||''),d=new Date(ts),tm=isNaN(d)?ts.replace('T',' ').slice(0,16):(('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)+' · '+dm(localDay(d)));
+    h+='<div class="m2-st m2-done"><b>'+esc(r.action||'')+'</b><small><bdi>'+esc(tm)+'</bdi> · <bdi>'+esc(r.u||'')+'</bdi>'+(r.detail?(' — '+esc(String(r.detail).slice(0,110))):'')+'</small></div>';
+  });
+  if(!h)h='<div class="m2-empty"><span>'+esc(t('لا عمليات مسجّلة'))+'</span></div>';
+  setHTML(box,h);
+}
+function localDay(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
+function paintUpd(){
+  var e=$('m2Upd');if(!e)return;
+  var h='';
+  if(kTime){var d=new Date(kTime);var hh=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);h='<span>'+esc(t('آخر تحديث'))+'</span> <b>'+hh+'</b>';}
+  setHTML(e,h);
+  var rb=$('m2Refresh');if(rb)rb.disabled=!!kBusy;
+}
+function renderHome(){
+  var s=sess()||{};
+  var hi=$('m2Hi');if(hi&&hi.textContent!==String(s.u||''))hi.textContent=String(s.u||'');
+  var sp=$('m2Sep');if(sp){var cm=isEn()?', ':'، ';if(sp.textContent!==cm)sp.textContent=cm;}
+  var gr=$('m2Greet');if(gr){var g=t(new Date().getHours()<12?'صباح الخير':'مساء الخير');if(gr.textContent!==g)gr.textContent=g;}
+  var rt=roleTitle();
+  var cr=$('m2HiCrumb');if(cr){var st=(rt?(rt+' · '):'')+dateText();if(cr.textContent!==st)cr.textContent=st;}
+  show($('m2GoDash'),dashOk());
+  show($('m2GoMon'),navHas('mon'));
+  paintMods();paintKpis();paintPend();paintAlerts();paintBranches();paintActs();paintUpd();
+  var r3=$('m2Row3');if(r3)show(r3,vis($('m2BrCard'))||vis($('m2ActCard')));
+}
+async function loadKpis(force){
+  if(kBusy)return;
+  if(document.hidden||activeKey()!=='home'||!sess())return;
+  if(!force&&kTime&&(Date.now()-kTime)<TTL){renderHome();return;}
+  kBusy=true;paintUpd();
+  var defs=kpiDefs(),jobs=[];
+  function job(k){
+    jobs.push(Promise.resolve().then(function(){return LOAD[k](force);}).then(function(v){K[k]={ok:true,v:v};},function(){K[k]={ok:false};}).then(function(){try{renderHome();paintCounts();}catch(e){}}));
+  }
+  defs.forEach(function(d){if(d.k!=='atm')job(d.k);});
+  if(dashOk()&&!isBranch())job('act');
+  try{await Promise.all(jobs);}catch(e){}
+  kTime=Date.now();kBusy=false;
+  try{renderHome();paintCounts();}catch(e){}
+}
+function scheduleKpis(){
+  if(kTimer)return;
+  /* مهلة قصيرة: الأدوار التي تدخل قسمها مباشرة بعد الدخول لا تُحمَّل لها أرقام الرئيسية بلا داعٍ */
+  kTimer=setTimeout(function(){kTimer=0;loadKpis(false);},700);
+}
+
+/* ---------- المزامنة مع حالة النظام ---------- */
+/* بند «فحص صلاحياتي» يظهر فقط حين يُظهر النظام زرّه الأصلي (أي للمشرف العام) */
+function permSync(){
+  var b=$('permDbgBtn'),m=$('m2Perm');if(!m)return;
+  var d=(b&&b.style.display&&b.style.display!=='none')?'':'none';
+  if(m.style.display!==d)m.style.display=d;
+}
+var HOOKS=[];
+function sync(){
+  if(!document.body.classList.contains('authed')||!sess())return;
+  build();
+  permSync();
+  var cur=renderNav();           /* البند المعروض في القائمة والعنوان */
+  renderTop(cur);
+  var real=activeKey();          /* الشاشة المفتوحة فعلًا */
+  if(real==='dash')clearGo();
+  if(real==='home'){renderHome();scheduleKpis();}
+  for(var i=0;i<HOOKS.length;i++){try{HOOKS[i](real);}catch(e){try{console.warn('[m360v2]',e);}catch(e2){}}}
+}
+var raf=0;
+function queue(){
+  if(raf)return;
+  var run=function(){raf=0;try{sync();}catch(e){try{console.warn('[m360v2]',e);}catch(e2){}}};
+  raf=(typeof requestAnimationFrame==='function'&&!document.hidden)?requestAnimationFrame(run):setTimeout(run,60);
+}
+function start(){
+  try{new MutationObserver(queue).observe(document.body,{attributes:true,attributeFilter:['class']});}catch(e){}
+  try{var hb=document.querySelector('#homeOverlay .home-body');if(hb)new MutationObserver(queue).observe(hb,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['style','class']});}catch(e){}
+  try{var ht=document.querySelector('#homeOverlay .home-top');if(ht)new MutationObserver(queue).observe(ht,{subtree:true,childList:true,characterData:true});}catch(e){}
+  try{var lo=$('licOverlay');if(lo)new MutationObserver(queue).observe(lo,{attributes:true,attributeFilter:['style']});}catch(e){}
+  try{var pb=$('permDbgBtn');if(pb)new MutationObserver(queue).observe(pb,{attributes:true,attributeFilter:['style']});}catch(e){}
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)queue();});
+  window.addEventListener('resize',function(){if(!isMobile())closeDrawer();});
+  /* تحديث دوري خفيف: فقط والرئيسية ظاهرة والتبويب مرئي وبعد انقضاء مدة الصلاحية */
+  setInterval(function(){try{if(!document.hidden&&activeKey()==='home'&&kTime&&(Date.now()-kTime)>=TTL)loadKpis(false);}catch(e){}},60000);
+  queue();
+}
+window.M360V2={sync:sync,go:go,refresh:function(){return loadKpis(true);},
+  state:function(){return {active:activeKey(),nav:NAV.map(function(x){return x.k;}),kpis:kpiDefs().map(function(d){return d.k;}),K:K,time:kTime,busy:kBusy};},
+  /* صندوق أدوات داخلي تستخدمه بقية ملفات الواجهة الجديدة (لوحة الإدارة) — لا يكتب شيئًا */
+  _:{$:$,esc:esc,num:num,t:t,ic:ic,vis:vis,sess:sess,role:role,isEn:isEn,hp:hp,nb:nb,brLabel:brLabel,isBranch:isBranch,today:today,isoAdd:isoAdd,daysBetween:daysBetween,dayList:dayList,dm:dm,durTxt:durTxt,
+     can:can,execOk:execOk,execVisible:execVisible,dashOk:dashOk,navHas:navHas,activeKey:activeKey,go:go,queue:queue,addWords:addWords,
+     kpiCard:kpiCard,cardBox:cardBox,badge:badge,legend:legend,pair:pair,setHTML:setHTML,show:show,tone:tone,
+     cached:cached,cloud:cloud,execToday:execToday,feedLog:feedLog,doneLog:doneLog,fleetNow:fleetNow,fleetKeyOf:fleetKeyOf,
+     hook:function(fn){HOOKS.push(fn);}}
+};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();
+
+</script>
+<script id="m360v2-dash">
+/* ============================================================
+   مسار 360 — الواجهة الجديدة · لوحة الإدارة التنفيذية
+   ------------------------------------------------------------
+   • تُضاف أعلى «الداشبورد الرئيسي الموحّد» الحالي (داخل الشاشة نفسها وبصلاحيتها نفسها)،
+     ويبقى كل ما تحتها — الفلاتر والجداول والتصدير — كما هو تمامًا.
+   • الشكل من النموذج الأولي المعتمد؛ الأرقام كلها من بيانات النظام الفعلية:
+       التغذيات  ← سجل التغذيات المعتمدة (feedings) + حالات مركز المراقبة (feeding_status)
+       الأعطال   ← بيانات قسم أعطال الصرافات نفسها وبدوالّه (mfScoped · mfStats · mfOver)
+       الأسطول   ← الحالة الحالية للمصفحات بنفس تجميع قسم الأسطول (بلا اتجاه يومي)
+       الخريطة   ← مواقع أجهزة كل فرع (متوسط إحداثيات أجهزته)
+   • ما لا مصدر له في النظام (نسبة الإتاحة، SLA التعاقدي، مبالغ النقد) لا يُعرض هنا إطلاقًا.
+   • للّوحة فترتها وفرعها الخاصّان (شرائح أعلاها) بقراءات خفيفة؛ فتغييرهما لا يعيد تحميل
+     الجداول التفصيلية الثقيلة. فلاتر الجداول التفصيلية باقية معها في الأسفل كما هي.
+   • قراءة فقط: لا يكتب في قاعدة البيانات ولا يغيّر أي صلاحية.
+   • المصدر: ui-v2/m360v2-dash.js — يُحقن في index.html بسكربت البناء (بعد m360v2.js).
+   ============================================================ */
+(function(){
+'use strict';
+if(document.documentElement.getAttribute('data-ui')!=='v2')return;
+var M=window.M360V2,V=window.M360V2VIZ;
+if(!M||!M._||!V||M.dash)return;
+var T=M._,esc=T.esc,num=T.num,t=T.t,ic=T.ic;
+function el(id){return document.getElementById(id);}
+
+T.addWords({
+  'الأداء التشغيلي للشبكة — أرقام فعلية من بيانات النظام':'Network operations — live figures from the system data',
+  'التفاصيل والتقارير':'Details and reports','الجداول التفصيلية والتصدير بفلاترها الخاصة — كما هي في النظام':'Detailed tables and exports with their own filters — as they are in the system',
+  '7 أيام':'7 days','30 يومًا':'30 days','90 يومًا':'90 days','كل الفروع':'All branches',
+  'إلى':'to','يومًا':'days','آخر':'last',
+  'تنفيذ تغذية اليوم':"Today's replenishment",'تغذيات اليوم (المخطط)':"Today's replenishments (planned)",'تغذيات الفترة':'Replenishments in period',
+  'الأعطال القائمة':'Open faults','الإغلاق ضمن الساعتين':'Closed within 2 hours','متوسط زمن المعالجة':'Average handling time','جاهزية الأسطول':'Fleet readiness',
+  'متوسط يومي':'daily average','متجاوزة للساعتين':'over the 2-hour SLA','مغلقة':'closed','عطلًا مغلقًا':'faults closed','مصفحة':'vehicles',
+  'لا أعطال مغلقة في الفترة':'No faults closed in the period','لم تُنفّذ':'Not executed','الآن':'now',
+  'التغذيات اليومية: المخطط والمنفّذ':'Daily replenishments: planned vs executed','التغذيات اليومية المخططة':'Planned daily replenishments',
+  'المخطط':'Planned','المنفّذ':'Executed','المخطط (الخطط المعتمدة)':'Planned (approved plans)','المنفّذ (مركز المراقبة)':'Executed (monitoring center)',
+  'المنفّذ = الأجهزة المسجّلة «تمت» في مركز المراقبة والتحكم من أجهزة الخطة المعتمدة.':'Executed = ATMs marked “done” in the monitoring and control center, out of the approved plan.',
+  'تنفيذ اليوم حسب الفرع':"Today's execution by branch",'توزيع أجهزة الصراف حسب الفرع':'ATMs by branch',
+  'الأعطال حسب البنك':'Faults by bank','البنك':'Bank','المسجّلة':'Logged','القائمة':'Open','المغلقة':'Closed','ضمن الساعتين':'Within 2 h',
+  'الأعطال حسب الحالة':'Faults by status','بلاغ في الفترة':'reports in period','بانتظار التكليف':'Awaiting assignment','قيد المعالجة':'In progress','لدى الشركة الموردة':'With the vendor','مغلق':'Closed',
+  'الأعطال اليومية: المسجّلة والمغلقة':'Daily faults: logged vs closed','آخر 14 يومًا':'Last 14 days',
+  'الفروع على الخريطة':'Branches on the map','اضغط على الفرع لعرض بياناته':'Click a branch to see its data','حدود تقريبية للتوضيح':'Approximate outline, for illustration',
+  'جاهزية الأسطول حسب الفرع':'Fleet readiness by branch','الحالة الحالية من قسم الأسطول':'Current status from the fleet section',
+  'لا توجد بيانات في هذه الفترة':'No data in this period','لا توجد بيانات':'No data','لا توجد خطة معتمدة لليوم':'No approved plan for today',
+  'لوحة الأعطال التفصيلية':'Detailed faults dashboard','جارٍ تحميل أرقام التنفيذ':'Loading execution figures','صالحة':'operational',
+  'جهاز':'ATMs','بلا خطة اليوم':'no plan today','لوحة معلومات قسم الصراف الآلي':'ATM section dashboard'
+});
+
+/* فترات اللوحة كما في النموذج المعتمد: اليوم · 7 أيام · 30 يومًا · ربع سنة (تُسمّى هنا «90 يومًا» لأنها آخر 90 يومًا فعلًا) */
+var PERS=[['1','اليوم',1],['7','7 أيام',7],['30','30 يومًا',30],['90','90 يومًا',90]];
+var S={open:false,seq:0,data:null,busy:false,time:0,timer:0,ptimer:0,per:'30',br:''};
+function perDays(){for(var i=0;i<PERS.length;i++){if(PERS[i][0]===S.per)return PERS[i][2];}return 30;}
+
+/* ---------- المدى والنطاق ---------- */
+function range(){
+  var td=T.today(),n=perDays(),from=T.isoAdd(td,-(n-1));
+  /* نافذة الرسوم: 14 يومًا على الأقل و31 يومًا على الأكثر، وتنتهي باليوم */
+  var cn=Math.min(Math.max(n,14),31),cFrom=T.isoAdd(td,-(cn-1));
+  return {from:from,to:td,per:S.per,cFrom:cFrom,cTo:td,days:n,cDays:cn,wFrom:T.isoAdd(td,-30)};
+}
+/* حساب الفرع يرى فرعه فقط (كما في اللوحة الحالية)؛ غيره يختار من قائمة الفروع نفسها */
+function scope(){
+  var s=T.sess()||{},mine=(s.role==='branch')?(T.nb(s.city)||'—'):'';
+  var key=mine||S.br||'';
+  return {mine:mine,key:key,label:key?T.brLabel(key):''};
+}
+function branches(){
+  var out=[];
+  try{out=dashBranchList()||[];}catch(e){out=[];}
+  return out;
+}
+function perLabel(R){
+  if(R.per==='1')return esc(t('اليوم'));
+  return '<bdi>'+esc(R.from)+'</bdi> '+esc(t('إلى'))+' <bdi>'+esc(R.to)+'</bdi>';
+}
+function winLabel(R){return esc(t('آخر'))+' <b>'+R.cDays+'</b> '+esc(t('يومًا'));}
+
+/* ---------- القراءة (خفيفة · قراءة فقط · تُحفظ 10 دقائق) ---------- */
+async function load(force){
+  var R=range(),seq=++S.seq,out={exec:T.execVisible()},jobs=[];
+  S.busy=true;paintSoon();
+  /* كل مصدر يُرسم فور وصوله، فلا تنتظر البطاقات السريعة القراءات الأبطأ */
+  function job(key,p){
+    jobs.push(Promise.resolve(p).then(function(r){out[key]=r;},function(){out[key]=null;}).then(function(){if(seq===S.seq){S.data=out;paintSoon();}}));
+  }
+  /* نافذة ثابتة (31 يومًا) للفترات القصيرة حتى لا تتكرر القراءة عند تبديل الشرائح */
+  job('feed',T.feedLog(R.from<R.wFrom?R.from:R.wFrom,R.to,force));
+  if(out.exec){
+    job('done',T.doneLog(R.wFrom,R.to,force));
+    job('today',T.execToday(force));
+  }
+  job('fleet',T.fleetNow(force));
+  if(force){try{if(typeof mfSync==='function')jobs.push(Promise.resolve(mfSync()).then(null,function(){}));}catch(e){}}
+  try{await Promise.all(jobs);}catch(e){}
+  if(seq!==S.seq)return;
+  S.data=out;S.busy=false;S.time=Date.now();
+  paint();
+}
+function later(force){clearTimeout(S.timer);S.timer=setTimeout(function(){if(T.activeKey()==='dash')load(!!force);},120);}
+function paintSoon(){clearTimeout(S.ptimer);S.ptimer=setTimeout(function(){if(T.activeKey()==='dash')paint();},140);}
+/* بعد أن تحمّل اللوحة الحالية بيانات الأسطول من السحابة: تُحدَّث أرقامنا من الذاكرة نفسها (بلا أي قراءة) */
+function fleetRefresh(){
+  try{
+    if(typeof FLEET_CLOUD!=='undefined'&&FLEET_CLOUD&&S.data){
+      var seq=S.seq,d=S.data;
+      T.fleetNow(true).then(function(r){if(seq===S.seq&&S.data===d){d.fleet=r;paintSoon();}},function(){});
+    }
+  }catch(e){}
+  paintSoon();
+}
+
+/* ---------- النموذج: كل الأرقام تُحسب هنا من بيانات النظام ---------- */
+function model(){
+  var D=S.data||{},R=range(),sc=scope(),td=T.today();
+  var m={R:R,sc:sc,td:td,exec:S.data?!!D.exec:T.execVisible()};
+  m.rFeed=('feed' in D);m.rFleet=('fleet' in D);
+  m.rExec=!m.exec||('today' in D);m.rDone=!m.exec||('done' in D);
+  var days=T.dayList(R.cFrom,R.cTo);m.days=days;
+
+  /* — التغذيات: المخطط من سجل التغذيات المعتمدة (سطر لكل يوم وفرع) — */
+  var plan={},planB={};
+  (D.feed||[]).forEach(function(r){
+    var b=T.nb(r.c);if(sc.key&&b!==sc.key)return;
+    var n=r.n||0;plan[r.d]=(plan[r.d]||0)+n;
+    var o=planB[r.d]||(planB[r.d]={});o[b]=(o[b]||0)+n;
+  });
+  /* — المنفّذ: حالات «تمت»، ولا تتجاوز أجهزة خطة الفرع في ذلك اليوم (قاعدة مركز المراقبة: أجهزة الخطة المعتمدة فقط) — */
+  var exe={};
+  if(m.exec&&D.done){
+    days.forEach(function(d){
+      var dn=D.done[d]||{},pb=planB[d]||{},s=0;
+      Object.keys(dn).forEach(function(b){if(sc.key&&b!==sc.key)return;s+=Math.min(dn[b]||0,pb[b]||0);});
+      exe[d]=s;
+    });
+  }
+  /* — اليوم: الأرقام المطابقة تمامًا لمركز المراقبة والشاشة التنفيذية — */
+  m.today=null;m.by=[];
+  if(m.exec&&D.today){
+    var st=D.today,bb=st.byBranch||{},x;
+    if(sc.key){x=bb[sc.key]||{total:0,done:0,not:0};m.today={total:x.total|0,done:x.done|0,not:x.not|0};}
+    else m.today={total:st.total|0,done:st.done|0,not:(st.notList||[]).length};
+    m.today.pct=m.today.total?Math.round(m.today.done/m.today.total*100):null;
+    Object.keys(bb).forEach(function(k){if(sc.key&&k!==sc.key)return;var y=bb[k];if((y.total|0)>0)m.by.push({nb:k,total:y.total|0,done:y.done|0,not:y.not|0,pct:Math.round((y.done|0)/(y.total|0)*100)});});
+    m.by.sort(function(a,b){return b.total-a.total;});
+    if(m.today.total){plan[td]=m.today.total;exe[td]=m.today.done;}
+  }
+  m.sPlan=days.map(function(d){return plan[d]||0;});
+  m.sExec=(m.exec&&D.done)?days.map(function(d){return exe[d]||0;}):null;
+  m.sPct=(m.exec&&D.done)?days.map(function(d){return plan[d]?Math.min(100,Math.round((exe[d]||0)/plan[d]*100)):null;}):null;
+  m.feedOk=!!D.feed;
+  var pSum=0,pDays=0;
+  Object.keys(plan).forEach(function(d){if(d>=R.from&&d<=R.to&&plan[d]>0){pSum+=plan[d];pDays++;}});
+  m.planSum=pSum;m.planAvg=pDays?Math.round(pSum/pDays):0;m.planToday=plan[td]||0;
+
+  /* — الأعطال: بيانات قسم الأعطال نفسها وبنطاق المستخدم.
+       لا تُعرض أرقامها قبل اكتمال أول تحميل لها (وإلا ظهرت «0 أعطال» وهي لم تُحمَّل بعد) — */
+  m.mf=null;m.rMf=true;m.mfErr=false;
+  try{if(typeof MF!=='undefined'&&MF){m.rMf=!!MF.loaded;m.mfErr=!!MF.loaded&&MF.tableOk===false;}}catch(e){}
+  try{
+    if(m.rMf&&!m.mfErr&&typeof mfScoped==='function'&&typeof mfAll==='function'&&typeof mfStats==='function'){
+      var base=mfScoped(mfAll());
+      if(sc.key)base=base.filter(function(f){return f.nb===sc.key;});
+      var inP=base.filter(function(f){return f.fdate>=R.from&&f.fdate<=R.to;});
+      var s=mfStats(inP),act=base.filter(mfIsActive);
+      var reg={},cls={},in2={},dur={};
+      base.forEach(function(f){
+        if(f.fdate>=R.cFrom&&f.fdate<=R.cTo)reg[f.fdate]=(reg[f.fdate]||0)+1;
+        if(f.st==='closed'&&f.closeAt){var cd=mfDayOf(f.closeAt);if(cd>=R.cFrom&&cd<=R.cTo){cls[cd]=(cls[cd]||0)+1;if(!mfOver(f))in2[cd]=(in2[cd]||0)+1;dur[cd]=(dur[cd]||0)+mfDur(f);}}
+      });
+      var banks={};
+      inP.forEach(function(f){var k=f.bank||'—',o=banks[k]||(banks[k]={bank:k,t:0,a:0,c:0,i:0});o.t++;if(mfIsActive(f))o.a++;if(f.st==='closed'){o.c++;if(!mfOver(f))o.i++;}});
+      m.mf={total:s.total,closed:s.closed,closedIn:s.closedIn,pctIn:s.closed?s.pctIn:null,avg:s.closed?s.avg:null,bySt:s.bySt||{},
+        act:act.length,over:act.filter(mfOver).length,
+        sReg:days.map(function(d){return reg[d]||0;}),sCls:days.map(function(d){return cls[d]||0;}),
+        sIn:days.map(function(d){return cls[d]?Math.round((in2[d]||0)/cls[d]*100):null;}),
+        sAvg:days.map(function(d){return cls[d]?Math.round(dur[d]/cls[d]/36e4)/10:null;}),
+        banks:Object.keys(banks).map(function(k){return banks[k];}).sort(function(a,b){return b.t-a.t;})};
+    }
+  }catch(e){m.mf=null;}
+
+  /* — الأسطول: الحالة الحالية بنفس تجميع قسم الأسطول (لا يُرسم اتجاه يومي: اللقطات المحفوظة غير متّسقة) — */
+  m.fleet=null;
+  try{
+    if(D.fleet){
+      var fk=sc.key?T.fleetKeyOf(sc.label):'',fr=D.fleet;
+      if(fk)fr=fr.filter(function(r){return r.key===fk;});
+      var ok=0,tot=0;fr.forEach(function(r){ok+=r.ok;tot+=r.total;});
+      /* الورش المركزية تُحسب كما في قسم الأسطول، وتُعرض في آخر القائمة بلون محايد */
+      var ws=function(r){try{return isCentralWorkshop(r.branch);}catch(e){return false;}};
+      m.fleet={ok:ok,total:tot,pct:tot?Math.round(ok/tot*100):null,
+        rows:fr.filter(function(r){return r.total>0;}).map(function(r){return {l:T.brLabel(r.branch),ok:r.ok,total:r.total,pct:Math.round(r.ok/r.total*100),ws:ws(r)};})
+          .sort(function(a,b){return (a.ws-b.ws)||(b.total-a.total);})};
+    }
+  }catch(e){m.fleet=null;}
+
+  /* — الأجهزة حسب الفرع + موضع كل فرع على الخريطة (متوسط إحداثيات أجهزته) — */
+  m.dev=[];
+  try{
+    var keys={};activeBranchKeys().forEach(function(k){keys[k]=1;});
+    var dv={};
+    ATMS.forEach(function(a){
+      var b=T.nb(a.c);if(!keys[b])return;if(sc.mine&&b!==sc.mine)return;
+      var o=dv[b]||(dv[b]={nb:b,n:0,la:0,lo:0,g:0});o.n++;
+      var la=+a.lat,lo=+a.lng;if(isFinite(la)&&isFinite(lo)&&la>15&&la<33&&lo>34&&lo<56){o.la+=la;o.lo+=lo;o.g++;}
+    });
+    m.dev=Object.keys(dv).map(function(k){var o=dv[k];return {nb:k,n:o.n,lat:o.g?o.la/o.g:null,lon:o.g?o.lo/o.g:null};}).sort(function(a,b){return b.n-a.n;});
+  }catch(e){}
+  return m;
+}
+
+/* ---------- الرسم ---------- */
+function clr(p){return p==null?'var(--m2-muted)':(p>=80?'var(--m2-teal)':(p>=50?'var(--m2-amber)':'var(--m2-red)'));}
+function fclr(p){return p==null?'var(--m2-muted)':(p>=80?'var(--m2-teal)':(p>=60?'var(--m2-amber)':'var(--m2-red)'));}
+function loading(){return '<div class="m2-nodata">'+esc(t('جارٍ التحميل'))+'…</div>';}
+function nodata(msg){return '<div class="m2-nodata">'+esc(t(msg||'لا توجد بيانات في هذه الفترة'))+'</div>';}
+function mfk(o){return ' data-mfk="'+esc(JSON.stringify(o||{}))+'"';}
+function clickable(html,o){return html.replace('class="m2-card m2-kpi','role="button" tabindex="0"'+mfk(o)+' class="m2-card m2-kpi');}
+
+/* شريط اللوحة يُبنى مرة واحدة ثم تُحدَّث حالته فقط، فلا تُستبدل عناصره (القائمة والأزرار) تحت يد المستخدم */
+function tbSig(sc){return (T.isEn()?'en':'ar')+'|'+(sc.mine||'')+'|'+(sc.mine?'':branches().map(function(b){return b.key;}).join(','));}
+function toolbar(sc){
+  var h='<div class="m2-chips" role="group">'+PERS.map(function(p){return '<button type="button" class="m2-chip" data-per="'+p[0]+'">'+esc(t(p[1]))+'</button>';}).join('')+'</div>';
+  if(sc.mine)h+='<span class="m2-scope">'+ic('pin',14)+'<span>'+esc(sc.label)+'</span></span>';
+  else{
+    var opts='<option value="">'+esc(t('كل الفروع'))+'</option>';
+    branches().forEach(function(b){opts+='<option value="'+esc(b.key)+'">'+esc(b.label)+'</option>';});
+    h+='<label class="m2-selw">'+ic('pin',14)+'<select id="m2DashBr" aria-label="'+esc(t('الفرع'))+'">'+opts+'</select></label>';
+  }
+  h+='<span class="m2-scope">'+ic('cal',14)+'<span id="m2DashPer"></span></span><span class="m2-tsp"></span>'+
+    '<span class="m2-upd" id="m2DashUpd" style="display:none"><span>'+esc(t('آخر تحديث'))+'</span> <b></b></span>'+
+    '<button type="button" class="m2-btn" id="m2DashRef">'+ic('refresh',16)+'<span>'+esc(t('تحديث'))+'</span></button>';
+  return h;
+}
+function syncToolbar(m){
+  var tb=el('m2DashTb');if(!tb)return;
+  var sig=tbSig(m.sc),old=tb.getAttribute('data-sig');
+  if(old!==sig&&!(old&&tb.contains(document.activeElement))){tb.setAttribute('data-sig',sig);tb.innerHTML=toolbar(m.sc);}
+  var cs=tb.querySelectorAll('[data-per]'),i,on;
+  for(i=0;i<cs.length;i++){on=cs[i].getAttribute('data-per')===S.per;cs[i].classList.toggle('m2-on',on);cs[i].setAttribute('aria-pressed',on?'true':'false');}
+  var sel=el('m2DashBr');if(sel&&sel.value!==S.br&&document.activeElement!==sel)sel.value=S.br;
+  T.setHTML(el('m2DashPer'),perLabel(m.R));
+  var u=el('m2DashUpd');
+  if(u){
+    if(S.time){var d=new Date(S.time),tx=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2),b=u.querySelector('b');if(b&&b.textContent!==tx)b.textContent=tx;T.show(u,true);}
+    else T.show(u,false);
+  }
+  var r=el('m2DashRef');if(r&&r.disabled!==!!S.busy)r.disabled=!!S.busy;
+}
+function kpis(m){
+  var h='<div class="m2-g m2-g6 m2-mb">',o,p,x=m.today,f=m.mf,fl=m.fleet;
+  /* 1) تنفيذ تغذية اليوم */
+  if(m.exec){
+    o={ic:'cal',lbl:'تنفيذ تغذية اليوم',spTip:'نسبة التنفيذ'};
+    if(!m.rExec){o.val='…';o.cls='m2-load';}
+    else if(!x||!x.total){o.val='—';o.sub='<span>'+esc(t('لا توجد خطة معتمدة لليوم'))+'</span>';}
+    else{o.val=String(x.pct);o.unit='%';o.tone=T.tone(x.pct);
+      o.delta='<b>'+num(x.done)+'</b> <span>'+esc(t('من'))+'</span> <b>'+num(x.total)+'</b>';
+      if(x.not)o.sub=T.pair('لم تُنفّذ',num(x.not),'m2-bad');}
+    if(m.sPct&&m.rFeed)o.sp=V.spark(m.sPct,{c:'var(--m2-teal)'});
+  }else{
+    o={ic:'cal',lbl:'تغذيات اليوم (المخطط)',val:m.rFeed?num(m.planToday):'…',cls:m.rFeed?'':'m2-load'};
+    if(m.feedOk)o.sp=V.spark(m.sPlan,{c:'var(--m2-teal)'});
+  }
+  h+=T.kpiCard(o);
+  /* 2) تغذيات الفترة (المخطط) */
+  o={ic:'layers',lbl:'تغذيات الفترة',val:m.rFeed?(m.feedOk?num(m.planSum):'—'):'…',cls:m.rFeed?'':'m2-load'};
+  if(m.rFeed&&m.feedOk){o.delta='<span>'+esc(t('متوسط يومي'))+'</span> <b>'+num(m.planAvg)+'</b>';o.tone='m2-mute';o.sp=V.spark(m.sPlan,{c:'var(--m2-gold)'});}
+  h+=T.kpiCard(o);
+  /* 3) الأعطال القائمة (الآن) · 4) الإغلاق ضمن الساعتين · 5) متوسط زمن المعالجة — من قسم الأعطال */
+  var mfWait=!m.rMf,mfBad=m.mfErr;
+  function mfHold(o){if(mfWait){o.val='…';o.cls='m2-load';}else{o.val='—';o.sub='<span>'+esc(t('تعذّر التحميل'))+'</span>';}return T.kpiCard(o);}
+  o={ic:'wrench',lbl:'الأعطال القائمة',cls:'m2-click'};
+  if(mfWait||mfBad)h+=mfHold(o);
+  else{
+    if(!f){o.val='—';}
+    else{o.val=num(f.act);
+      if(f.over){o.delta='<b>'+num(f.over)+'</b> <span>'+esc(t('متجاوزة للساعتين'))+'</span>';o.tone='m2-bad';}
+      else{o.delta='<span>'+esc(t(f.act?'كلها ضمن المهلة':'لا أعطال قائمة'))+'</span>';o.tone='m2-ok';}
+      o.sp=V.spark(f.sReg,{c:'var(--m2-red)'});}
+    h+=f?clickable(T.kpiCard(o),{st:'active',from:'',to:''}):T.kpiCard(o);
+  }
+  o={ic:'check',lbl:'الإغلاق ضمن الساعتين',cls:'m2-click'};
+  if(mfWait||mfBad)h+=mfHold(o);
+  else{
+    if(!f||f.pctIn==null){o.val='—';o.sub='<span>'+esc(t('لا أعطال مغلقة في الفترة'))+'</span>';}
+    else{o.val=String(f.pctIn);o.unit='%';o.tone=T.tone(f.pctIn);
+      o.delta='<b>'+num(f.closedIn)+'</b> <span>'+esc(t('من'))+'</span> <b>'+num(f.closed)+'</b> <span>'+esc(t('مغلقة'))+'</span>';
+      o.sp=V.spark(f.sIn,{c:'var(--m2-green)'});}
+    h+=f?clickable(T.kpiCard(o),{st:'closed'}):T.kpiCard(o);
+  }
+  o={ic:'clock',lbl:'متوسط زمن المعالجة'};
+  if(mfWait||mfBad)h+=mfHold(o);
+  else{
+    if(!f||f.avg==null){o.val='—';}
+    else{o.val='<span class="m2-kvs">'+esc(T.durTxt(f.avg))+'</span>';
+      o.delta='<b>'+num(f.closed)+'</b> <span>'+esc(t('عطلًا مغلقًا'))+'</span>';o.tone='m2-mute';
+      o.sp=V.spark(f.sAvg,{c:'var(--m2-violet)'});}
+    h+=T.kpiCard(o);
+  }
+  /* 6) جاهزية الأسطول (الآن) */
+  o={ic:'truck',lbl:'جاهزية الأسطول'};
+  if(!m.rFleet){o.val='…';o.cls='m2-load';}
+  else if(!fl||fl.pct==null){o.val='—';}
+  else{p=fl.pct;o.val=String(p);o.unit='%';o.tone=p>=80?'m2-ok':(p>=60?'m2-warn':'m2-bad');
+    o.delta='<b>'+num(fl.ok)+'</b> <span>'+esc(t('من'))+'</span> <b>'+num(fl.total)+'</b> <span>'+esc(t('مصفحة'))+'</span>';}
+  h+=T.kpiCard(o);
+  return h+'</div>';
+}
+function feedChart(m){
+  if(!m.rFeed)return loading();
+  if(!m.feedOk)return nodata('تعذّر التحميل');
+  var n=m.days.length,step=Math.ceil(n/7);
+  var labels=m.days.map(function(d,i){return (i%step===0||i===n-1)?T.dm(d):'';});
+  var waitExec=m.exec&&!m.rDone;
+  var series=[{data:m.sPlan,c:'var(--m2-gold)',dash:!!m.sExec||waitExec,area:!m.sExec&&!waitExec,name:t('المخطط')}];
+  if(m.sExec)series.push({data:m.sExec,c:'var(--m2-teal)',area:true,name:t('المنفّذ')});
+  var svg=V.line(series,{labels:labels,h:240,title:t('التغذيات اليومية: المخطط والمنفّذ'),
+    tips:function(i){return m.days[i]+' — '+t('المخطط')+': '+num(m.sPlan[i])+(m.sExec?(' · '+t('المنفّذ')+': '+num(m.sExec[i])):'');}});
+  var lg=[{l:t('المخطط (الخطط المعتمدة)'),c:'var(--m2-gold)'}];
+  if(m.sExec)lg.unshift({l:t('المنفّذ (مركز المراقبة)'),c:'var(--m2-teal)'});
+  if(waitExec)return svg+T.legend(lg)+'<p class="m2-note">'+esc(t('جارٍ تحميل أرقام التنفيذ'))+'…</p>';
+  return svg+T.legend(lg)+(m.sExec?('<p class="m2-note">'+esc(t('المنفّذ = الأجهزة المسجّلة «تمت» في مركز المراقبة والتحكم من أجهزة الخطة المعتمدة.'))+'</p>'):'');
+}
+function branchCard(m){
+  if(m.exec){
+    var body;
+    if(!m.rExec)body=loading();
+    else if(!m.today||!m.today.total)body=nodata('لا توجد خطة معتمدة لليوم');
+    else body='<div class="m2-gwrap">'+V.gauge(m.today.pct,{label:m.sc.key?m.sc.label:t('كل الفروع'),c:clr(m.today.pct)})+'</div>'+
+      V.hbars(m.by.map(function(x){return {l:T.brLabel(x.nb),v:x.pct,t:x.pct+'%',s:num(x.done)+' '+t('من')+' '+num(x.total),c:clr(x.pct),go:m.sc.mine?'':x.nb,
+        tip:T.brLabel(x.nb)+': '+num(x.done)+' '+t('من')+' '+num(x.total)+(x.not?(' · '+t('لم تُنفّذ')+': '+x.not):'')};}),{max:100});
+    return T.cardBox('تنفيذ اليوم حسب الفرع',body,{sub:esc(t('من مركز المراقبة والتحكم'))});
+  }
+  var list=m.sc.key?m.dev.filter(function(x){return x.nb===m.sc.key;}):m.dev;
+  return T.cardBox('توزيع أجهزة الصراف حسب الفرع',V.hbars(list.map(function(x){return {l:T.brLabel(x.nb),v:x.n,go:m.sc.mine?'':x.nb};})));
+}
+function bankCard(m){
+  var f=m.mf,body;
+  if(!m.rMf)body=loading();
+  else if(m.mfErr)body=nodata('تعذّر التحميل');
+  else if(!f)body=nodata('لا توجد بيانات');
+  else if(!f.banks.length)body=nodata();
+  else{
+    body='<div class="m2-tw"><table class="m2-tbl"><thead><tr><th>'+esc(t('البنك'))+'</th><th>'+esc(t('المسجّلة'))+'</th><th>'+esc(t('القائمة'))+'</th><th>'+esc(t('المغلقة'))+'</th><th>'+esc(t('ضمن الساعتين'))+'</th></tr></thead><tbody>'+
+      f.banks.slice(0,9).map(function(b){
+        var p=b.c?Math.round(b.i/b.c*100):null;
+        return '<tr role="button" tabindex="0"'+mfk({bank:b.bank})+'><td><b>'+esc(b.bank)+'</b></td><td class="m2-num">'+num(b.t)+'</td><td class="m2-num"'+(b.a?' style="color:var(--m2-red)"':'')+'>'+num(b.a)+'</td><td class="m2-num">'+num(b.c)+'</td><td>'+
+          (p==null?'<span class="m2-mutetxt">—</span>':T.badge(p+'%',p>=80?'m2-b-green':(p>=50?'m2-b-amber':'m2-b-red')))+'</td></tr>';
+      }).join('')+'</tbody></table></div>';
+  }
+  return T.cardBox('الأعطال حسب البنك',body,{right:f?('<button type="button" class="m2-btn m2-sm" data-act="mfdash">'+esc(t('لوحة الأعطال التفصيلية'))+'</button>'):''});
+}
+function statusCard(m){
+  var f=m.mf,body;
+  if(!m.rMf)body=loading();
+  else if(m.mfErr)body=nodata('تعذّر التحميل');
+  else if(!f)body=nodata('لا توجد بيانات');
+  else{
+    var parts=[{k:'open',l:t('بانتظار التكليف'),c:'var(--m2-gold)'},{k:'assigned',l:t('قيد المعالجة'),c:'var(--m2-blue)'},{k:'vendor',l:t('لدى الشركة الموردة'),c:'var(--m2-violet)'},{k:'closed',l:t('مغلق'),c:'var(--m2-green)'}]
+      .map(function(p){p.v=f.bySt[p.k]||0;return p;});
+    body='<div class="m2-donut">'+V.donut(parts,{center:num(f.total),sub:t('بلاغ في الفترة')})+'<div class="m2-dlist">'+parts.map(function(p){
+      return '<div class="m2-drow" role="button" tabindex="0"'+mfk({st:p.k})+'><span><i style="background:'+p.c+'"></i>'+esc(p.l)+'</span><b class="m2-num">'+num(p.v)+'</b></div>';}).join('')+'</div></div>';
+  }
+  return T.cardBox('الأعطال حسب الحالة',body);
+}
+function faultBars(m){
+  var f=m.mf,body;
+  if(!m.rMf)body=loading();
+  else if(m.mfErr)body=nodata('تعذّر التحميل');
+  else if(!f)body=nodata('لا توجد بيانات');
+  else{
+    var n=m.days.length,from=Math.max(0,n-14),items=[];
+    for(var i=from;i<n;i++)items.push({l:(n-1-i)%2===0?T.dm(m.days[i]):'',v:f.sReg[i],v2:f.sCls[i],t:m.days[i]+' — '+t('المسجّلة')+': '+f.sReg[i]+' · '+t('المغلقة')+': '+f.sCls[i]});
+    body=V.bars(items,{group:true,h:250,w:380,c:'var(--m2-red)',c2:'var(--m2-green)',title:t('الأعطال اليومية: المسجّلة والمغلقة')})+
+      T.legend([{l:t('المسجّلة'),c:'var(--m2-red)'},{l:t('المغلقة'),c:'var(--m2-green)'}]);
+  }
+  return T.cardBox('الأعطال اليومية: المسجّلة والمغلقة',body,{sub:esc(t('آخر 14 يومًا'))});
+}
+function mapCard(m){
+  var by={};
+  if(m.exec&&S.data&&S.data.today){var bb=S.data.today.byBranch||{};Object.keys(bb).forEach(function(k){var y=bb[k];if((y.total|0)>0)by[k]=Math.round((y.done|0)/(y.total|0)*100);});}
+  var pins=m.dev.filter(function(d){return d.lat!=null;}).map(function(d){
+    var has=(d.nb in by),p=has?by[d.nb]:null,c=m.exec?(has?clr(p):'var(--m2-muted)'):'var(--m2-teal)';
+    var dim=!!m.sc.key&&m.sc.key!==d.nb;
+    return {lon:d.lon,lat:d.lat,label:T.brLabel(d.nb),val:num(d.n),r:5+Math.sqrt(d.n)/2.6,c:dim?'var(--m2-line2)':c,id:m.sc.mine?null:d.nb,
+      t:T.brLabel(d.nb)+': '+num(d.n)+' '+t('جهاز')+(m.exec&&m.rExec?(has?(' · '+t('تنفيذ تغذية اليوم')+' '+p+'%'):(' · '+t('بلا خطة اليوم'))):'')};
+  });
+  var body=pins.length?('<div class="m2-mapwrap">'+V.ksaMap({pins:pins,title:t('الفروع على الخريطة')})+'</div>'+
+    (m.exec?T.legend([{l:'≥ 80%',c:'var(--m2-teal)'},{l:'50–79%',c:'var(--m2-amber)'},{l:'< 50%',c:'var(--m2-red)'},{l:t('بلا خطة اليوم'),c:'var(--m2-muted)'}]):'')+
+    '<p class="m2-note">'+esc(t('حدود تقريبية للتوضيح'))+'</p>'):nodata('لا توجد بيانات');
+  return T.cardBox('الفروع على الخريطة',body,{sub:m.sc.mine?'':esc(t('اضغط على الفرع لعرض بياناته'))});
+}
+function fleetCard(m){
+  var fl=m.fleet,body;
+  if(!m.rFleet)body=loading();
+  else if(!fl||!fl.rows.length)body=nodata('لا توجد بيانات');
+  else body=V.hbars(fl.rows.map(function(r){return {l:r.l,v:r.pct,t:r.pct+'%',s:num(r.ok)+' '+t('من')+' '+num(r.total),c:r.ws?'var(--m2-muted)':fclr(r.pct),tip:r.l+': '+num(r.ok)+' '+t('من')+' '+num(r.total)+' '+t('صالحة')};}),{max:100,cls:'m2-wide'});
+  return T.cardBox('جاهزية الأسطول حسب الفرع',body,{sub:esc(t('الحالة الحالية من قسم الأسطول'))});
+}
+function paint(){
+  var body=el('m2DashBody');if(!body)return;
+  var m=model(),h;
+  syncToolbar(m);
+  h=kpis(m);
+  h+='<div class="m2-g m2-gmain m2-mb">'+T.cardBox(m.exec?'التغذيات اليومية: المخطط والمنفّذ':'التغذيات اليومية المخططة',feedChart(m),{sub:winLabel(m.R)})+branchCard(m)+'</div>';
+  h+='<div class="m2-g m2-g3 m2-mb">'+bankCard(m)+statusCard(m)+faultBars(m)+'</div>';
+  h+='<div class="m2-g m2-gmain">'+mapCard(m)+fleetCard(m)+'</div>';
+  T.setHTML(body,h);
+}
+
+/* ---------- التفاعل: فترة اللوحة وفرعها محليّان؛ تفاصيل الأعطال تُفتح بدالة القسم نفسها ---------- */
+function setPeriod(p){
+  if(S.per===p)return;
+  for(var i=0;i<PERS.length;i++){if(PERS[i][0]===p){S.per=p;paint();later(false);return;}}
+}
+function setBranch(key){
+  if(scope().mine)return;
+  key=key||'';if(S.br===key)return;
+  if(key){var ok=branches().some(function(b){return b.key===key;});if(!ok)return;}
+  S.br=key;paint();
+}
+/* ضغطة على فرع في الخريطة أو الأشرطة: تختاره، وضغطة ثانية على الفرع المختار تعيد «كل الفروع» */
+function pickBranch(key){setBranch(S.br===key?'':key);}
+function drill(o,tab){
+  try{
+    if(typeof mfOpen!=='function')return;
+    var R=range(),sc=scope();
+    mfOpen('dash',{tab:tab||'hist',f:Object.assign({from:R.from,to:R.to,nb:sc.key},o||{})});
+  }catch(e){}
+}
+function onAct(e){
+  var x=e.target;if(!x||!x.closest)return false;
+  var b=x.closest('[data-per]');if(b){setPeriod(b.getAttribute('data-per'));return true;}
+  b=x.closest('#m2DashRef');if(b){load(true);return true;}
+  b=x.closest('[data-act="mfdash"]');if(b){drill({},'kpi');return true;}
+  b=x.closest('[data-pick]');if(b){pickBranch(b.getAttribute('data-pick'));return true;}
+  b=x.closest('[data-mfk]');if(b){var f={};try{f=JSON.parse(b.getAttribute('data-mfk'));}catch(e2){}drill(f);return true;}
+  return false;
+}
+function ensure(){
+  if(el('m2Dash'))return true;
+  var card=document.querySelector('#dashOverlay .dash-card'),head=card?card.querySelector('.dash-head'):null;
+  if(!card||!head)return false;
+  var ph=document.createElement('div');ph.id='m2DashPh';ph.className='m2-pht';
+  ph.innerHTML='<div class="m2-crumb">نظرة عامة</div><h1>لوحة الإدارة التنفيذية</h1><p>الأداء التشغيلي للشبكة — أرقام فعلية من بيانات النظام</p>';
+  head.insertBefore(ph,head.firstChild);
+  var box=document.createElement('div');box.id='m2Dash';
+  box.innerHTML='<div class="m2-toolbar" id="m2DashTb"></div><div id="m2DashBody"></div>';
+  head.parentNode.insertBefore(box,head.nextSibling);
+  var more=document.createElement('div');more.id='m2DashMore';more.className='m2-sech';
+  more.innerHTML='<h2>التفاصيل والتقارير</h2><span>الجداول التفصيلية والتصدير بفلاترها الخاصة — كما هي في النظام</span>';
+  box.parentNode.insertBefore(more,box.nextSibling);
+  box.addEventListener('click',function(e){if(e.target&&e.target.id==='m2DashBr')return;onAct(e);});
+  box.addEventListener('change',function(e){if(e.target&&e.target.id==='m2DashBr')setBranch(e.target.value);});
+  box.addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===' ')&&e.target&&e.target.getAttribute&&e.target.getAttribute('role')==='button'){if(onAct(e))e.preventDefault();}});
+  /* حين تُحدّث اللوحة الحالية مؤشرات الأعطال أو جدول المصفحات (بعد تحميلها من السحابة) تُعاد رسم بطاقاتنا من البيانات نفسها */
+  var mw=el('dashMfWrap');if(mw){try{new MutationObserver(paintSoon).observe(mw,{childList:true});}catch(x){}}
+  var fw=el('dashFleetWidget');if(fw){try{new MutationObserver(fleetRefresh).observe(fw,{childList:true});}catch(x){}}
+  return true;
+}
+/* العنوان يتبع نوع اللوحة المفتوحة: الموحّدة (من القائمة) أو لوحة قسم الصراف الآلي (من داخل القسم) */
+function titleSync(){
+  var h=document.querySelector('#m2DashPh h1');if(!h)return;
+  var tx=t(window._dashUnified===false?'لوحة معلومات قسم الصراف الآلي':'لوحة الإدارة التنفيذية');
+  if(h.textContent!==tx)h.textContent=tx;
+}
+T.hook(function(cur){
+  if(cur!=='dash'){S.open=false;return;}
+  if(!ensure())return;
+  titleSync();
+  if(!S.open){S.open=true;paint();later(false);}
+});
+M.dash={reload:function(){return load(true);},setPeriod:setPeriod,setBranch:setBranch,
+  state:function(){return {open:S.open,busy:S.busy,time:S.time,per:S.per,br:S.br,range:range(),scope:scope(),model:model()};}};
+})();
+
+</script>
+<!-- M360V2:BODY:END -->
 </body></html>
