@@ -19574,7 +19574,7 @@ document.addEventListener('visibilitychange',function(){if(!document.hidden&&S.o
    • الصلاحيات: يستخدم البيانات المتاحة للمستخدم فقط، وحساب الفرع يرى فرعه فقط.
      ما خارج صلاحية المستخدم يُرفض بوضوح.
    • للقراءة فقط: لا يكتب شيئًا في قاعدة البيانات. المحادثة في ذاكرة الصفحة وتُمسح بالخروج.
-   • مصفوفة الأسئلة (9): الأعطال القائمة · أعطال فترة · جهاز محدد · الأجهزة المتكررة ·
+   • مصفوفة الأسئلة (10): الأعطال القائمة · أعطال فترة · جهاز محدد · الأجهزة المتكررة · مصفحة محددة ·
      التغذية · الفرق الميدانية · الأسطول · وثائق المركبات · الصرافات.
    (نسخة Claude السابقة محفوظة في ai\m360v2-ai-claude-version.js ولا تُبنى.)
    ============================================================ */
@@ -19631,7 +19631,7 @@ var PERM={
   docs:function(){return navOk('fleet');},
   atms:function(){return true;}
 };
-var TOPIC={fa:'faults',fp:'faults',atm:'faults',rep:'faults',feed:'feed',teams:'teams',fleet:'fleet',docs:'docs',atms:'atms'};
+var TOPIC={fa:'faults',fp:'faults',atm:'faults',rep:'faults',feed:'feed',teams:'teams',fleet:'fleet',veh:'fleet',docs:'docs',atms:'atms'};
 
 /* ================= فهم السؤال ================= */
 var BANKS=[
@@ -19686,9 +19686,18 @@ var KW={
   atms:['كم صراف','عدد الصرافات','عدد الاجهزه','كم جهاز','عدد اجهزه','الصرافات في','عدد صرافات'],
   help:['مساعده','ماذا تستطيع','ماذا اسال','وش تقدر','كيف استخدم','الذي استطيع','ماذا يمكن']
 };
+/* مصفحة محددة: «المصفحة رقم 512»، «سيارة 512»، «رقم الجانب 512»، «اللوحة 3432» */
+function findVeh(q){
+  var m=q.match(/(?:مصفح|مركب|سيار|جانب|الجانبي)\S*\s*(?:رقم|رقمها|ذات الرقم|ذات رقم|نمره)?\s*(\d{1,5})(?!\s*(?:يوم|ايام))/);
+  if(m)return {n:m[1],by:'side'};
+  m=q.match(/لوحه\S*\s*(?:رقم)?\s*(?:[ء-ي]\s*){0,3}(\d{2,4})/);
+  if(m)return {n:m[1],by:'plate'};
+  return null;
+}
 function parse(raw){
-  var q=nrm(raw),e={raw:raw,q:q,br:findBranch(q),bank:findBank(q),per:findPeriod(q),atm:findAtm(raw),top:findTop(q)},it='';
+  var q=nrm(raw),e={raw:raw,q:q,br:findBranch(q),bank:findBank(q),per:findPeriod(q),atm:findAtm(raw),top:findTop(q),veh:findVeh(q)},it='';
   var f=cnt(q,KW.fault),sc={
+    veh:e.veh?7:0,
     atm:e.atm?6:0,
     rep:(any(q,KW.repeat)&&any(q,KW.device)&&(f||any(q,['تعطلا','تعطلا'])))?5:0,
     fa:f?(1+cnt(q,KW.active)):0,
@@ -19868,6 +19877,37 @@ async function ansFleet(e){
       :table(['الفرع','الإجمالي','صالحة','النسبة','غير صالحة'],rows))+
     '\n\n_«صالحة» = حالة المركبة «صالحة» تمامًا كما في قسم الأسطول._',src:['قسم الأسطول — الحالة الحالية'],go:'fleet'};
 }
+/* مصفحة محددة: الفرع المسجّل + الحالة + الطراز + الوثائق + أعطال الأسطول + آخر صيانة.
+   لا يوجد في النظام تتبع لحظي للموقع، فالموقع = الفرع المسجّلة عليه المركبة. */
+function digits(s){return String(s==null?'':s).replace(/[٠-٩]/g,function(c){return c.charCodeAt(0)-0x0660;}).replace(/\D/g,'');}
+async function ansVeh(e){
+  var all=await vehicles(true),n=e.veh.n,by=e.veh.by;
+  var hits=all.filter(function(v){return by==='side'?(digits(v.side)===n):(digits(v.plate)===n);});
+  if(!hits.length&&by==='side')hits=all.filter(function(v){return digits(v.plate)===n;});
+  var label=(by==='plate'?'اللوحة ':'المصفحة رقم ')+n;
+  if(!hits.length)return {text:'لا توجد مركبة مسجّلة في قسم الأسطول برقم جانبي أو لوحة «'+n+'».',src:['قسم الأسطول'],go:'fleet'};
+  var b=mine();if(b){var inS=hits.filter(function(v){return vMatch(v,b);});if(!inS.length)return {text:label+' ليست ضمن مركبات فرعك.',src:[]};hits=inS;}
+  var F=(typeof FLEET!=='undefined'&&FLEET)||{},out=[];
+  hits.slice(0,5).forEach(function(v){
+    var side=digits(v.side),st=String(v.status||'').trim()||'بدون حالة';
+    var flt=(F.faults||[]).filter(function(x){return digits(x.side)===side&&side;});
+    var open=flt.filter(function(x){return String(x.status||'').trim()!=='مغلق';});
+    var mt=(F.maintenance||[]).filter(function(x){return digits(x.side)===side&&side;}).sort(function(a,z){return String(z.recvDate).localeCompare(String(a.recvDate));});
+    var model=[v.make,v.model,v.year].filter(Boolean).join(' ');
+    var lines=['**المصفحة '+esc0(v.side||'—')+'** — اللوحة '+esc0(v.plate||'—'),
+      '- **الفرع المسجّلة عليه:** '+esc0(vBranch(v)),
+      '- **الحالة:** '+esc0(st)+(st==='صالحة'?' (جاهزة للتشغيل)':''),
+      model?'- **الطراز:** '+esc0(model):'',
+      v.notes?'- **ملاحظة:** '+esc0(String(v.notes).slice(0,120)):'',
+      '- **الوثائق:** التأمين: '+esc0(vdIns(v).t)+' · الاستمارة: '+esc0(vdLic(v).t)+' · الفحص: '+esc0(vdInsp(v).t),
+      '- **أعطال الأسطول:** '+(flt.length?(num(flt.length)+' مسجّلة، منها '+num(open.length)+' غير مغلقة'):'لا يوجد')];
+    if(open.length)lines.push(open.slice(0,3).map(function(x){return '  - '+esc0(x.type||'عطل')+' — '+esc0(x.status)+(x.reportDate?(' — منذ '+esc0(String(x.reportDate).slice(0,10))):'');}).join('\n'));
+    if(mt.length)lines.push('- **آخر صيانة:** '+esc0(mt[0].type||'—')+' — '+esc0(mt[0].status||'—')+(mt[0].recvDate?(' (استلام '+esc0(String(mt[0].recvDate).slice(0,10))+')'):''));
+    out.push(lines.filter(Boolean).join('\n'));
+  });
+  return {text:(hits.length>1?('وُجدت '+num(hits.length)+' مركبات بهذا الرقم:\n\n'):'')+out.join('\n\n')+
+    '\n\n_الموقع في النظام هو الفرع المسجّلة عليه المركبة؛ لا يحتوي النظام على تتبع لحظي لموقعها._',src:['قسم الأسطول — سجل المركبات والأعطال والصيانة والوثائق'],go:'fleet'};
+}
 async function ansDocs(e){
   var v=await vehicles(true),b=brFilter(e),q=e.q,lim=30,m=q.match(/(\d{1,3})\s*(?:يوم|ايام)/);if(m)lim=+m[1];
   v=v.filter(function(x){return vMatch(x,b);});
@@ -19892,7 +19932,7 @@ function examples(){
   if(PERM.faults())ex.push('كم عدد الأعطال القائمة الآن؟','أعطال هذا الشهر حسب البنك','أكثر 10 أجهزة تكرارًا للأعطال');
   if(PERM.feed())ex.push('نسبة تنفيذ التغذية اليوم','تنفيذ التغذية آخر 7 أيام');
   if(PERM.teams())ex.push('كم فريقًا في الميدان الآن؟');
-  if(PERM.fleet())ex.push('جاهزية المصفحات حسب الفرع');
+  if(PERM.fleet())ex.push('جاهزية المصفحات حسب الفرع','أين تقع المصفحة رقم 512؟');
   if(PERM.docs())ex.push('التأمين الذي ينتهي خلال 30 يومًا');
   ex.push('كم عدد الصرافات في كل فرع؟');
   return ex;
@@ -19902,7 +19942,7 @@ function ansHelp(){
     (PERM.faults()?'- **الأعطال القائمة** (تجاوز المهلة، بانتظار التكليف) — مثال: «أعطال جدة القائمة»\n- **أعطال فترة** ومتوسط مدة الإغلاق — «أعطال الشهر الماضي حسب البنك»\n- **جهاز محدد** — «سجل الجهاز RIY2005296»\n- **الأجهزة المتكررة** — «أكثر 10 أجهزة تعطلًا»\n':'')+
     (PERM.feed()?'- **التغذية** — «نسبة التنفيذ اليوم»، «تنفيذ أمس»، «آخر 7 أيام»\n':'')+
     (PERM.teams()?'- **الفرق الميدانية** — «كم فريقًا في الميدان؟»\n':'')+
-    (PERM.fleet()?'- **الأسطول** — «جاهزية المصفحات في أبها»\n':'')+
+    (PERM.fleet()?'- **الأسطول** — «جاهزية المصفحات في أبها»\n- **مصفحة محددة** — «أين تقع المصفحة رقم 512؟»، «اللوحة 3432»\n':'')+
     (PERM.docs()?'- **وثائق المركبات** — «الفحص المنتهي»، «تأمين ينتهي خلال 60 يومًا»\n':'')+
     '- **الصرافات** — «كم صرافًا في الطائف؟»\n\nيمكنك تحديد الفرع والبنك والفترة (اليوم، أمس، هذا الأسبوع، هذا الشهر، الشهر الماضي، آخر N يومًا)، والمتابعة بسؤال قصير مثل «وفي جدة؟».',src:[]};
 }
@@ -19919,6 +19959,7 @@ async function answer(raw){
     if(tp==='faults')await needFaults();
     if(e.it==='fa')r=ansFaultsActive(e);else if(e.it==='fp')r=ansFaultsPeriod(e);else if(e.it==='atm')r=ansAtm(e);else if(e.it==='rep')r=ansRepeat(e);
     else if(e.it==='feed')r=await ansFeed(e);else if(e.it==='teams')r=await ansTeams(e);else if(e.it==='fleet')r=await ansFleet(e);
+    else if(e.it==='veh')r=await ansVeh(e);
     else if(e.it==='docs')r=await ansDocs(e);else if(e.it==='atms')r=ansAtms(e);
   }catch(x){
     try{console.warn('[m360 assistant]',x);}catch(_){}
