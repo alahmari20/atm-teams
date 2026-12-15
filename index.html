@@ -1660,15 +1660,29 @@ body.authed #loginOverlay{display:none}
 </style>
 <!-- M360V2:HEAD:BEGIN -->
 <script id="m360v2-flag">
-/* مسار 360 — علامة تفعيل الواجهة الجديدة (تعمل قبل رسم الصفحة لتفادي وميض الواجهة السابقة).
-   التفعيل: فتح الرابط مع ‎?ui=v2 مرة واحدة (يُحفظ الاختيار في هذا المتصفح). الرجوع: ‎?ui=v1 أو زر «الواجهة السابقة».
-   بدون هذا الاختيار لا تُضاف العلامة، فلا يتغيّر أي شيء. */
+/* مسار 360 — علامة الواجهة (تعمل قبل رسم الصفحة لتفادي وميض الواجهة السابقة).
+   منذ 15 ديسمبر 2026: الواجهة الجديدة هي الأساسية لكل المستخدمين.
+   • الرجوع للواجهة السابقة في هذا المتصفح: ‎?ui=v1 أو زر «الواجهة السابقة»؛ والعودة: ‎?ui=v2.
+   • المفتاح الجديد m360_ui2 (اختيارات الفترة التجريبية في m360_ui لا تُحتسب، فيبدأ الجميع بالجديدة).
+   • رجوع تلقائي عند الفشل: إن لم تعمل الواجهة الجديدة (خطأ في تحميلها أو تشغيلها) تُعاد الصفحة
+     مرة واحدة بالواجهة السابقة لهذه الجلسة فقط (sessionStorage)، فلا يتوقف العمل أبدًا. */
 (function(){try{
-  var L=window.localStorage,q=String(location.search||'').replace(/^\?/,''),hit=null;
+  var L=window.localStorage,S=window.sessionStorage,K='m360_ui2',q=String(location.search||'').replace(/^\?/,''),hit=null;
   if(q){var keep=q.split('&').filter(function(p){var m=/^ui=(v1|v2)$/.exec(p);if(m){hit=m[1];return false;}return !!p;});
-    if(hit){L.setItem('m360_ui',hit);try{history.replaceState(null,'',location.pathname+(keep.length?('?'+keep.join('&')):'')+location.hash);}catch(e){}}}
-  if(L.getItem('m360_ui')==='v2'){var h=document.documentElement;h.setAttribute('data-ui','v2');
-    var s=L.getItem('m360_sb'),w=window.innerWidth||0;if(s==='mini'||(s!=='full'&&w>900&&w<1280))h.setAttribute('data-m2sb','mini');}
+    if(hit){L.setItem(K,hit);try{if(hit==='v2')S.removeItem('m360_ui_fail');}catch(e){}
+      try{history.replaceState(null,'',location.pathname+(keep.length?('?'+keep.join('&')):'')+location.hash);}catch(e){}}}
+  var failed=false;try{failed=S.getItem('m360_ui_fail')==='1';}catch(e){}
+  if(L.getItem(K)!=='v1'&&!failed){var h=document.documentElement;h.setAttribute('data-ui','v2');
+    var s=L.getItem('m360_sb'),w=window.innerWidth||0;if(s==='mini'||(s!=='full'&&w>900&&w<1280))h.setAttribute('data-m2sb','mini');
+    window.__m360v2Fallback=function(why){
+      try{if(S.getItem('m360_ui_fail')==='1')return;S.setItem('m360_ui_fail','1');}catch(e){return;}
+      try{console.warn('[m360v2] رجوع تلقائي للواجهة السابقة:',why);}catch(e){}
+      try{location.reload();}catch(e){}
+    };
+    window.addEventListener('load',function(){setTimeout(function(){
+      try{if(!window.M360V2||window.M360V2.__failed)window.__m360v2Fallback(!window.M360V2?'not-loaded':'not-started');}catch(e){}
+    },2500);});
+  }
 }catch(e){}})();
 </script>
 <style id="m360v2-css">
@@ -18022,7 +18036,7 @@ function $(id){return document.getElementById(id);}
 /* من عاد إلى الواجهة السابقة بنفسه: رابط صغير أسفل الرئيسية للرجوع إلى الجديدة. من لم يجرّبها لا يتغيّر عليه شيء. */
 if(H.getAttribute('data-ui')!=='v2'){
   try{
-    if(localStorage.getItem('m360_ui')==='v1'){
+    if(localStorage.getItem('m360_ui2')==='v1'){
       var hf=document.querySelector('#homeOverlay .home-foot');
       if(hf&&!$('m2TryNew')){
         var a0=document.createElement('a');a0.id='m2TryNew';a0.href='?ui=v2';a0.textContent='الواجهة الجديدة';
@@ -18360,7 +18374,7 @@ function build(){
   $('m2Perm').onclick=function(){closeDrawer();click('permDbgBtn');};
   $('m2Old').onclick=function(){
     if(!confirm('العودة إلى الواجهة السابقة؟ يمكنك الرجوع إلى الواجهة الجديدة من الرابط أسفل الصفحة الرئيسية.'))return;
-    try{localStorage.setItem('m360_ui','v1');}catch(e){}
+    try{localStorage.setItem('m360_ui2','v1');}catch(e){}
     location.reload();
   };
   $('m2Menu').onclick=function(){
@@ -18724,10 +18738,12 @@ function sync(){
   if(real==='home'){renderHome();scheduleKpis();}
   for(var i=0;i<HOOKS.length;i++){try{HOOKS[i](real);}catch(e){try{console.warn('[m360v2]',e);}catch(e2){}}}
 }
-var raf=0;
+var raf=0,syncFails=0;
 function queue(){
   if(raf)return;
-  var run=function(){raf=0;try{sync();}catch(e){try{console.warn('[m360v2]',e);}catch(e2){}}};
+  var run=function(){raf=0;try{sync();syncFails=0;}catch(e){try{console.warn('[m360v2]',e);}catch(e2){}
+    /* فشل متكرر في بناء الواجهة بعد الدخول (القائمة لم تُبنَ) = رجوع تلقائي للواجهة السابقة لهذه الجلسة */
+    syncFails++;try{if(syncFails>=3&&!$('m2Side')&&window.__m360v2Fallback)window.__m360v2Fallback('build: '+(e&&e.message));}catch(e3){}}};
   raf=(typeof requestAnimationFrame==='function'&&!document.hidden)?requestAnimationFrame(run):setTimeout(run,60);
 }
 function start(){
@@ -18753,7 +18769,8 @@ window.M360V2={sync:sync,go:go,refresh:function(){return loadKpis(true);},
      cached:cached,cloud:cloud,execToday:execToday,feedLog:feedLog,doneLog:doneLog,fleetNow:fleetNow,fleetKeyOf:fleetKeyOf,
      hook:function(fn){HOOKS.push(fn);}}
 };
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+function safeStart(){try{start();}catch(e){try{window.M360V2.__failed=true;}catch(e2){}try{if(window.__m360v2Fallback)window.__m360v2Fallback(e&&e.message);}catch(e3){}}}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',safeStart);else safeStart();
 })();
 
 </script>
@@ -19234,46 +19251,50 @@ M.dash={reload:function(){return load(true);},setPeriod:setPeriod,setBranch:setB
 })();
 
 </script>
-<script id="m360-notice">
-/* ============================================================
-   مسار 360 — شريط إشعار «تحديث الواجهة» (للواجهة الحالية)
-   ------------------------------------------------------------
-   • شريط صغير ثابت أسفل الشاشة يعلن قرب ظهور الواجهة الجديدة.
-   • يظهر في الواجهة الحالية فقط (من يجرّب الواجهة الجديدة لا يحتاجه).
-   • زر ✕ يخفيه في هذا المتصفح (يُحفظ محليًا). لا يقرأ ولا يكتب أي بيانات.
-   • لإيقافه نهائيًا: احذف m360-notice.js من JS_FILES في build-v2.sh وأعد البناء.
-   • المصدر: ui-v2/m360-notice.js — يُحقن في index.html بسكربت البناء.
-   ============================================================ */
-(function(){
-'use strict';
-if(document.documentElement.getAttribute('data-ui')==='v2')return;
-var KEY='m360_notice_ui2';
-try{if(localStorage.getItem(KEY)==='1')return;}catch(e){}
-function en(){try{return typeof m360GetLang==='function'&&m360GetLang()==='en';}catch(e){return false;}}
-function show(){
-  if(document.getElementById('m360Notice'))return;
-  var E=en();
-  var b=document.createElement('div');b.id='m360Notice';b.setAttribute('role','status');
-  b.setAttribute('dir',E?'ltr':'rtl');
-  /* شاشة واسعة: شريط عائم أسفل الوسط · شاشة ضيقة (الجوال): شريط بعرض الشاشة في الأسفل */
-  var narrow=window.innerWidth<700;
-  b.style.cssText='position:fixed;z-index:99998;display:flex;align-items:center;justify-content:space-between;gap:10px;box-sizing:border-box;'+
-    'background:#0f2a3a;color:#e8eef3;border:1px solid #2dd4bf;font:600 13px/1.6 Tajawal,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.45);'+
-    (narrow?'left:0;right:0;bottom:0;border-width:1px 0 0;border-radius:0;padding:8px 12px;font-size:12.5px'
-           :'bottom:14px;left:50%;transform:translateX(-50%);width:min(980px,calc(100% - 24px));border-radius:14px;padding:9px 12px 9px 16px');
-  var t=document.createElement('span');
-  t.textContent=E?'📢 The Masar 360 interface is being updated — the new look will appear soon. Your account, permissions and data stay the same. Questions: Mr. Ahmed Bin Talib · Mr. Abdullah Alahmari'
-    :'📢 يتم تحديث واجهة منصة مسار 360 وستظهر الواجهة الجديدة قريبًا — حسابك وصلاحياتك وبياناتك كما هي. للاستفسار: أ. أحمد بن طالب · أ. عبدالله الأحمري';
-  var x=document.createElement('button');x.type='button';x.textContent='✕';x.setAttribute('aria-label',E?'Close':'إغلاق');x.title=E?'Close':'إغلاق';
-  x.style.cssText='flex:0 0 auto;width:28px;height:28px;border-radius:8px;border:1px solid #2a4a60;background:transparent;color:#c3d2dc;font-size:14px;line-height:1;cursor:pointer;padding:0';
-  /* مساحة أسفل الصفحة بارتفاع الشريط حتى لا يغطي آخر محتواها (مثل خانة كلمة المرور على الجوال) */
-  var pad0=document.body.style.paddingBottom;
-  x.onclick=function(){try{localStorage.setItem(KEY,'1');}catch(e){}b.remove();document.body.style.paddingBottom=pad0;};
-  b.appendChild(t);b.appendChild(x);
-  document.body.appendChild(b);
-  try{document.body.style.paddingBottom=(b.offsetHeight+(narrow?8:28))+'px';}catch(e){}
-}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(show,800);});else setTimeout(show,800);
+<script id="m360-fixes">
+/* مسار 360 — إصلاحات تشغيلية إضافية (15 ديسمبر 2026) — تعمل في الواجهتين.
+   تُضاف فوق الكود الأصلي دون تعديل سطر منه؛ حذف هذا الملف من JS_FILES وإعادة البناء يُلغيها كلها.
+   ① تقليل استهلاك البيانات: لوحة مراكز النقد تُحدَّث كل 15 ثانية، وكانت كل بطاقة مركز تطلب
+      خطط اليوم كاملة من السحابة على حدة (عدد المراكز × كل 15 ثانية). الآن طلب واحد يخدم
+      كل البطاقات في الدورة نفسها (صلاحية 5 ثوانٍ فقط، فتبقى الأرقام لحظية كما كانت).
+   ② زر «الداشبورد الرئيسي الموحّد»: كان يحاول فتح قسم الصراف أولًا، فيرى من لا يملك صلاحية
+      الصراف (مثل المساندة) رسالة «⛔ غير ممنوح» ثم تُفتح اللوحة. الآن تُفتح اللوحة مباشرة بنفس
+      مسار النظام، دون الرسالة. لا تتغير أي صلاحية. */
+(function(){'use strict';
+if(window.__m360Fixes)return;window.__m360Fixes=1;
+
+/* ① دمج طلبات خطط اليوم المتزامنة */
+try{
+  if(typeof window.monLoadPlans==='function'&&!window.monLoadPlans.__m360){
+    var orig=window.monLoadPlans,C={},TTL=5000;
+    var copy=function(r){try{return Array.isArray(r)?JSON.parse(JSON.stringify(r)):r;}catch(e){return r;}};
+    var wrapped=function(date){
+      var k=String(date),now=Date.now(),c=C[k];
+      if(c&&(now-c.t)<TTL)return c.p.then(copy);
+      var p;try{p=Promise.resolve(orig.apply(this,arguments));}catch(e){p=Promise.reject(e);}
+      C[k]={t:now,p:p};
+      p.then(null,function(){if(C[k]&&C[k].p===p)delete C[k];});
+      return p.then(copy);
+    };
+    wrapped.__m360=true;wrapped.__orig=orig;
+    window.monLoadPlans=wrapped;
+  }
+}catch(e){}
+
+/* ② فتح الداشبورد الموحّد لمن لا يملك صلاحية الصراف — دون المرور بقسم الصراف المحجوب */
+document.addEventListener('click',function(e){
+  try{
+    var b=e.target&&e.target.closest?e.target.closest('#homeDashBtn'):null;if(!b)return;
+    if(typeof hasPerm!=='function'||hasPerm('atm'))return;   /* من يملك الصراف: سلوك النظام كما هو */
+    e.stopImmediatePropagation();e.preventDefault();
+    var adm=false;try{adm=(typeof isAdmin!=='undefined'&&!!isAdmin);}catch(x){}
+    var db=document.getElementById('dashBtn');
+    if(db&&(adm||window.isViewer)){window._pendingUnified=true;db.click();return;}
+    window._dashUnified=true;window._pendingUnified=false;
+    document.body.classList.add('dash-open');
+    if(typeof renderDash==='function')renderDash();
+  }catch(x){}
+},true);
 })();
 
 </script>
