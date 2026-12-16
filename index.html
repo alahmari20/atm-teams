@@ -10582,7 +10582,7 @@ async function rcParsePdf(ab,c){
   rcUpNote('⏳ تحميل قارئ PDF…');
   await rcEnsurePdfJs();
   rcUpNote('⏳ قراءة ملف PDF…');
-  var doc=await window.pdfjsLib.getDocument({data:ab}).promise;
+  var doc=await window.pdfjsLib.getDocument({data:ab,isEvalSupported:false}).promise;
   var lines=[],chars=0;
   var maxP=Math.min(doc.numPages,15);
   for(var p=1;p<=maxP;p++){
@@ -14215,7 +14215,7 @@ async function mfHandleFile(file){
     items=mfParseAoa(mfHtmlToAoa(await file.text()),hint);
   }else if(/\.pdf$/.test(lower)||file.type==='application/pdf'){
     mfUpNote('⏳ تحميل قارئ PDF…');await rcEnsurePdfJs();
-    var doc=await window.pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;var lines=[],chars=0;
+    var doc=await window.pdfjsLib.getDocument({data:await file.arrayBuffer(),isEvalSupported:false}).promise;var lines=[],chars=0;
     for(var p=1;p<=Math.min(doc.numPages,15);p++){var pg=await doc.getPage(p);var tc=await pg.getTextContent();tc.items.forEach(function(it){chars+=(it.str||'').length;});lines=lines.concat(rcPdfItemsToLines(tc.items));}
     items=mfParseLines(lines,hint);
     if(!items.length&&chars<60){
