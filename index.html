@@ -20282,6 +20282,20 @@ document.addEventListener('click',function(e){
     if(typeof renderDash==='function')renderDash();
   }catch(x){}
 },true);
+
+/* ③ الأسئلة السرية (16 ديسمبر 2026): خطط التغذية تكتب الرقم الوظيفي داخل الاسم بأشكال مختلفة.
+   كان النظام يتعرّف فقط على «الاسم - 544070»، فلا تظهر أسئلة «احمد مفرح عسيري 544070» (بلا شرطة)
+   ولا «فراس احمد الغامدي540860» (ملتصق) مع أن أسئلتهما مسجّلة. الآن يُقرأ الرقم في آخر الاسم بأي
+   فاصل (شرطة، مسافة، #، أقواس، أو بلا فاصل) وبالأرقام العربية أيضًا. المطابقة بعدها بالرقم كما هي. */
+(function(){
+  if(typeof window.sqNumInName!=='function')return;
+  var AR='٠١٢٣٤٥٦٧٨٩',FA='۰۱۲۳۴۵۶۷۸۹';
+  window.sqNumInName=function(s){
+    var t=String(s==null?'':s).replace(/[٠-٩۰-۹]/g,function(c){var i=AR.indexOf(c);return String(i>=0?i:FA.indexOf(c));});
+    var m=t.match(/(?:^|[^\d])(\d{3,})\s*[)\]]?\s*$/);
+    return m?m[1]:'';
+  };
+})();
 })();
 
 </script>
